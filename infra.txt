@@ -1,0 +1,363 @@
+# 每组方括号内是话题线索，组内前 8 项优先加入提示。所有词参与拼写校正。
+[量化|精度|浮点|低比特|FP8|BF16|FP16|INT8|FP4|quantization]
+FP16|FP幺六|FP一六|FP十六|FP1六|FP一6|FP幺6
+FP32|FP三二|FP三十二|FP3二
+FP4|FP四
+NVFP4|NVFP四
+MXFP8|MXFP八
+TF32|TF三二|TF三十二
+INT8|INT八
+INT4|INT四
+FP64|FP六四|FP六十四
+INT32|INT三二|INT三十二
+MXFP4|MXFP四
+E4M3|E四M三
+E5M2|E五M二
+E2M1|E二M一
+bfloat16|bfloat十六|bfloat幺六
+GPTQ
+AWQ
+SmoothQuant
+FP8 GEMM|FP八GEMM
+TensorRT Model Optimizer
+Transformer Engine
+[显卡|架构|英伟达|芯片|Blackwell|Hopper|GB200|H100|A100|算力]
+Blackwell
+Hopper
+GB200|GB二百|GB两百|GB二零零
+GB300|GB三百|GB三零零
+H100|H一百|H幺零零
+H200|H二百|H两百
+B200|B二百|B两百
+NVL72|NVL七十二|NVL七二
+A100|A一百|A幺零零
+A800|A八百
+H800|H八百
+H20|H二十
+B300|B三百
+GH200|GH二百
+Grace Hopper
+Grace Blackwell
+Vera Rubin
+Rubin GPU
+Ampere
+Ada Lovelace
+Volta
+DGX
+HGX
+DGX SuperPOD
+DGX Spark
+GB10|GB十
+RTX 4090|RTX四零九零
+RTX 4060|RTX四零六零
+RTX 5090|RTX五零九零
+Jetson
+Jetson Thor
+Jetson Orin
+JetPack
+[显存|带宽|互联|拓扑|内存墙|NVLink|PCIe|HBM|NUMA]
+NVLink|NV Link
+NVSwitch|NV Switch
+PCIe|PCI-E
+HBM
+HBM3e|HBM三E
+HBM4|HBM四
+NUMA
+GPUDirect
+NVLink Switch
+NVLink-C2C
+HBM2e
+HBM3|HBM三
+GDDR6X|GDDR六X
+GDDR7|GDDR七
+CXL
+BAR1
+L2 Cache|L二Cache
+P2P|P二P
+MIG GPU
+Multi-Instance GPU
+[算子|矩阵乘|矩阵乘法|张量核|CUDA|kernel|GEMM|warp|访存|共享内存]
+cuBLAS
+cuDNN
+CUTLASS
+Triton
+GEMM
+Tensor Core
+PTX
+CUDA Graph
+CUDA Graphs
+CUDA Toolkit
+CUDA Runtime
+CUDA Driver API
+CUDA C++
+CUDA Stream
+cuBLASLt
+cuSPARSE
+cuFFT
+cuSOLVER
+cuRAND
+cuTENSOR
+cuDSS
+cuFile
+cuGraph
+cuDF
+NVRTC
+NVCC
+CUB library
+CuPy
+SIMT
+SIMD
+WMMA
+WGMMA
+MMA instruction
+TMA
+SASS
+CTA
+SGEMM
+DGEMM
+HGEMM
+DeepGEMM
+cuTile
+warp shuffle
+warp divergence
+thread block
+shared memory
+bank conflict
+memory coalescing
+[性能分析|性能瓶颈|性能优化|调优|基准测试|profiling|profile|Nsight|benchmark]
+Nsight Systems
+Nsight Compute
+CUPTI
+NVTX
+Roofline
+FLOPS
+TFLOPS
+MFU
+Nsight
+NVIDIA Nsight
+nsys
+ncu
+nvidia-smi|nvidia smi
+PFLOPS
+TOPS
+HFU
+MLPerf
+HPL
+HPCG
+HPL-MxP
+OSU Micro-Benchmarks
+nccl-tests
+[集合通信|多卡|跨卡|跨节点|卡间|规约|通信库|NCCL|AllReduce|分布式通信]
+AllReduce|all-reduce
+AllGather|all-gather
+ReduceScatter|reduce-scatter
+AlltoAll|all-to-all
+NVSHMEM
+NCCL Profiler
+Ring AllReduce
+NVIDIA SHARP
+AlltoAllv
+NCCL Net
+NCCL Debug
+NCCL_DEBUG
+NCCL_SOCKET_IFNAME
+NCCL_IB_HCA
+NVLS
+MSCCL
+Gloo
+[网络|网卡|以太网|交换机|无损|拥塞|互连|RDMA|InfiniBand|RoCE|ConnectX]
+InfiniBand|infini band
+RDMA
+RoCE
+RoCEv2|roce v2|roce v二
+ConnectX|connect-x
+BlueField
+GPUDirect RDMA
+Spectrum-X
+Mellanox
+BlueField-3|BlueField三|BlueField 3
+ConnectX-7|ConnectX七|ConnectX 7
+ConnectX-8|ConnectX八|ConnectX 8
+Quantum-X800
+DOCA
+OFED
+MLNX_OFED
+DPU
+SuperNIC
+HCA
+GDRCopy
+GPUDirect Storage
+DCQCN
+ECN
+PFC
+ECMP
+iWARP
+ibverbs
+libibverbs
+ib_write_bw
+ib_read_bw
+ib_send_lat
+ibstat
+ibv_devinfo
+[超算|高性能计算|并行计算|消息传递|MPI|HPC|科学计算|通信栈]
+MPI
+Open MPI|OpenMPI
+UCX
+HPC-X
+OpenMP
+OpenACC
+NVIDIA HPC SDK
+MPI_Allreduce
+MPICH
+OpenSHMEM
+HCOLL
+UCC
+PMIx
+MPI_Init
+MPI_Bcast
+MPI_Allgather
+MPI_Alltoall
+MPI_Reduce
+MPI_Barrier
+mpirun
+mpiexec
+NVHPC
+ScaLAPACK
+LAPACK
+BLAS
+FFTW
+PETSc
+GROMACS
+LAMMPS
+[训练|并行策略|张量并行|流水线并行|数据并行|序列并行|混合专家|预训练|微调|Megatron|FSDP]
+Megatron-LM
+Megatron Core
+DeepSpeed
+FSDP
+DDP
+ZeRO-3|ZeRO三|ZeRO 3
+MoE
+PyTorch FSDP
+ZeRO-1|ZeRO一
+ZeRO-2|ZeRO二
+torchrun
+torch.distributed
+torch.compile
+TorchInductor
+TorchDynamo
+TorchTitan
+DTensor
+NeMo
+NeMo Framework
+Apex AMP
+AdamW
+LoRA
+QLoRA
+RLHF
+GRPO
+DPO
+SFT
+DeepEP
+expert parallelism
+tensor parallelism
+pipeline parallelism
+context parallelism
+sequence parallelism
+activation checkpointing
+gradient accumulation
+[推理|解码|吞吐|首字|首个token|延迟|部署|缓存|推理引擎|vLLM|TensorRT|SGLang]
+TensorRT-LLM|TensorRT LLM
+SGLang
+KV Cache
+Prefill
+AI Infra|AIInfra
+TTFT
+TPOT
+ITL
+Dynamo
+NVIDIA Dynamo
+Triton Inference Server
+NIM
+NIXL
+LMCache
+PagedAttention|paged attention
+RadixAttention
+Chunked Prefill
+Prefix Caching
+Continuous Batching
+Speculative Decoding
+PD 分离|PD分离
+ONNX
+ONNX Runtime
+OpenVINO
+llama.cpp|llama cpp
+GGUF
+Safetensors
+QPS
+TTLT
+P50|P五十
+P95|P九五|P九十五
+P99|P九九|P九十九
+[注意力|大模型|长上下文|Transformer|attention|FlashAttention|多头]
+FlashAttention|flash attention
+FlashInfer
+FlashMLA
+SDPA
+GQA
+MQA
+MHA
+MLA
+FlashAttention-2|FlashAttention二|FlashAttention 2
+FlashAttention-3|FlashAttention三|FlashAttention 3
+Multi-Head Attention
+RMSNorm
+LayerNorm
+SwiGLU
+Softmax
+GELU
+SiLU
+FLOPs per token
+Transformer
+DeepSeek
+Qwen
+Llama
+Hugging Face|HuggingFace
+ModelScope
+[集群|调度|容器|编排|监控|运维|Kubernetes|K8s|Slurm|Docker]
+Kubernetes
+K8s|K八S
+Slurm
+Docker
+GPU Operator
+DCGM
+Prometheus
+Grafana
+DCGM Exporter
+NVIDIA Container Toolkit
+NVIDIA Container Runtime
+NVIDIA Device Plugin
+Kubelet
+kubectl
+containerd
+NVIDIA MPS
+NVML
+Kueue
+Kubeflow
+KubeRay
+Ray Serve
+srun
+sbatch
+squeue
+scontrol
+sacct
+slurmd
+slurmctld
+Apptainer
+SingularityCE
+Lustre
+BeeGFS
+Ceph
+NVMe
+NVMe-oF
+WekaFS
+GPFS

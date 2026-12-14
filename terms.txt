@@ -1,0 +1,11 @@
+# 标准写法|听写变体（英文忽略大小写，字母和数字之间允许空格）
+CUDA|酷达|库达|酷答
+BF16|BF幺六|BF一六|BF十六|BF1六|BF幺6|BF一6
+FP8|FP八
+GPU
+NVIDIA
+HPC
+NCCL
+PyTorch
+TensorRT
+vLLM

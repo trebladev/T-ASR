@@ -1,0 +1,16 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+if not defined VCINSTALLDIR call "%ProgramFiles%\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
+if errorlevel 1 exit /b 1
+if not exist out mkdir out
+if /i "%~1"=="test" goto test
+cl /nologo /utf-8 /O2 /std:c++17 /EHsc /W4 /DUNICODE /D_UNICODE /DAUDIOCPP_USE_DLL /Ivendor\include main.cpp desktop.cpp /Foout\ /Feout\T-ASR.exe /link vendor\libs\audiocpp.lib user32.lib shell32.lib winmm.lib gdi32.lib
+exit /b %errorlevel%
+
+:test
+cl /nologo /utf-8 /std:c++17 /EHsc /W4 tests\terms.cpp /Foout\terms.obj /Feout\terms.exe
+if errorlevel 1 exit /b 1
+out\terms.exe
+if errorlevel 1 exit /b 1
+echo Vocabulary tests passed.

@@ -1,0 +1,87 @@
+# T-ASR
+
+**按住右 Ctrl 说话，松开后将文字输入当前窗口。** T-ASR 是一款面向 Windows x64 和 NVIDIA GPU 的本地听写工具，使用 C++17、[audio.cpp](https://github.com/0xShug0/audio.cpp) 和 [Qwen3-ASR-1.7B](https://modelscope.cn/models/Qwen/Qwen3-ASR-1.7B) 实现。完成安装后，听写无需联网、Python、WSL2 或后台 HTTP 服务。
+
+录音时，浮窗会显示音量、时长和实时转写。松键后，模型重新识别整段录音，只向输入框提交一次最终文字。内置 AI 基础设施、HPC 和 NVIDIA 术语表，可将“酷达、BF 幺六、FP 八”等写法纠正为 **CUDA、BF16、FP8**。
+
+## 快速开始
+
+### 1. 准备环境
+
+- Windows x64、PowerShell 7、可用的 `curl.exe` 和 `tar.exe`。
+- Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。构建脚本默认查找 Community 版，其他版本请先进入 x64 开发者命令行，再启动 `pwsh`。
+- NVIDIA 显卡、驱动和 CUDA 13 运行库。测试环境为 RTX 4090、CUDA 13.2 和 audio.cpp 的 CUDA 13.3 开发包。其他硬件配置尚未验证。
+
+### 2. 准备模型
+
+下载 [ModelScope 上的 Qwen3-ASR-1.7B](https://modelscope.cn/models/Qwen/Qwen3-ASR-1.7B) 完整模型目录，保留配置、分词器、分片索引和两个 Safetensors 文件。仓库不含模型权重。
+
+已有 ModelScope 缓存时，默认读取以下路径。
+
+```text
+%USERPROFILE%\.cache\modelscope\hub\models\Qwen\Qwen3-ASR-1___7B
+```
+
+如使用其他路径，在启动程序的同一个 PowerShell 窗口里指定实际目录。
+
+```powershell
+$env:TASR_MODEL = 'D:\models\Qwen3-ASR-1.7B'
+```
+
+### 3. 构建并启动
+
+在仓库根目录运行以下命令。首次安装从 GitHub 下载固定版本的 audio.cpp 开发库、转换工具和分片配置，校验 SHA-256 后编译。后续启动只需运行 `run.cmd`。
+
+```powershell
+./setup.ps1
+./run.cmd
+```
+
+看到 `Ready` 后，在记事本等应用中点选文本框。程序在托盘运行，保留控制台用于查看延迟。请通过启动脚本运行，以便加载依赖库。
+
+| 操作 | 效果 |
+| --- | --- |
+| 按住右 Ctrl | 从系统默认麦克风录音，在浮窗中预览文本 |
+| 松开右 Ctrl | 确认整段识别结果，在原焦点处输入，不发送回车 |
+| 按 Esc | 丢弃当前录音或待提交的识别结果 |
+| 右键托盘图标 → 退出 | 关闭程序并释放模型 |
+
+程序会占用右 Ctrl，其他快捷键请使用左 Ctrl。切换窗口或控件可能取消输入。识别中取消后，需要等待当前 GPU 任务结束才能开始下一轮。
+
+## 技术词库
+
+[基础词表](terms.txt) 中的 10 个高频词始终参与提示。[专业词表](infra.txt) 包含 12 组共 350 个术语。程序根据本轮预览匹配话题，从中选取最多 8 个词补充提示。两份词表都参与最终拼写纠正。
+
+```text
+CUDA|酷达|库达|酷答
+FP8|FP八
+```
+
+编辑 UTF-8 词表后重启生效。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、匹配机制与资料来源](docs/vocabulary.md)。
+
+## 测试与演示
+
+| 命令 | 用途 |
+| --- | --- |
+| `./build.cmd` | 修改代码后重新构建，先退出托盘程序 |
+| `./build.cmd test` | 测试全部术语、别名和话题匹配，只需 MSVC |
+| `./sample.ps1` | 使用 Windows 中文 SAPI 语音生成本地测试样音 `test.pcm` |
+| `./demo.cmd` | 用样音模拟听写，无需麦克风 |
+| `./run.cmd --self-test` | 在隔离编辑框验证预览和最终文字，不测试真实麦克风及外部窗口 |
+| `./run.cmd --bench test.pcm 10` | 测试单声道 16 kHz、16 位小端 PCM 的推理时间，首轮单列 |
+| `./convert.ps1` | 可选，从默认缓存生成 Q8_0 和 FP16 GGUF，额外占用约 7.5 GB |
+
+演示、自测和基准测试需先生成样音。演示和桌面自测与常规听写互斥。自测按固定中文句子逐字比对，语音包和标点差异可能影响结果。
+
+默认使用原始 BF16 权重。转换自定义模型目录时使用 `./convert.ps1 -ModelDir $env:TASR_MODEL`。启动前可将 `TASR_MODEL` 指向生成的 GGUF 文件。详见[性能数据与复测方法](docs/benchmarks.md)。
+
+## 工作方式与限制
+
+- [desktop.cpp](desktop.cpp) 负责全局快捷键、浮窗和 Unicode 输入。[mic.h](mic.h) 使用 WinMM 采集 16 kHz 单声道音频。小于 250 毫秒、近乎静音或超过 120 秒的录音会被丢弃。
+- [engine.h](engine.h) 复用常驻 GPU 的推理会话。预览约每半秒尝试识别最近 8 秒，GPU 忙时跳过中间帧。松键时等待当前预览完成，再识别整段，因此预览可能变化，松键延迟也包含等待时间。
+- 正常听写不写入录音文件、识别历史或剪贴板。基准测试会在控制台打印首轮文本。程序只检查 Win32 窗口和控件焦点，无法可靠区分同一网页里的不同输入框。请避免在敏感输入框中使用。
+- 若无麦克风，检查 Windows 的声音输入设备和桌面应用麦克风权限。部分管理员窗口或自定义编辑器可能不接受 `SendInput`。
+
+## 第三方依赖
+
+[最新版构建脚本](setup.ps1) 固定使用 [audio.cpp v0.9.8-mr3-acemusic](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic)。开发包中的许可文件安装在 `vendor/LICENSE`。模型由 [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) 项目提供。依赖及模型的许可信息见各自的上游项目。
