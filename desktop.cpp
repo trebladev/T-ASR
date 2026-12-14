@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <future>
 #include "mic.h"
+#include "overlay.h"
+#include <shellscalingapi.h>
+#pragma comment(lib,"shcore.lib")
 
 namespace {
 constexpr UINT DOWN=WM_APP+1, UP=WM_APP+2, CANCEL=WM_APP+3, TRAY=WM_APP+4;
@@ -22,7 +25,7 @@ std::wstring preview;
 std::string topicText;
 size_t lastFrame{};
 bool stale{};
-constexpr int width=540,height=86;
+void renderPanel();
 Clock::time_point pressed,released;
 HWND target{}, focus{};
 HWND testEdit{};
@@ -82,12 +85,8 @@ void show(State next,const wchar_t* message) {
     label=message;
     KillTimer(panel,1);
     if (state==State::Idle) { ShowWindow(panel,SW_HIDE); return; }
-    MONITORINFO monitor{sizeof monitor};
-    GetMonitorInfoW(MonitorFromWindow(GetForegroundWindow(),MONITOR_DEFAULTTOPRIMARY),&monitor);
-    RECT r=monitor.rcWork;
-    SetWindowPos(panel,HWND_TOPMOST,(r.left+r.right-width)/2,r.bottom-height-54,width,height,
-        SWP_NOACTIVATE|SWP_SHOWWINDOW);
-    InvalidateRect(panel,nullptr,FALSE);
+    renderPanel();
+    ShowWindow(panel,SW_SHOWNOACTIVATE);
     SetTimer(panel,1,state==State::Notice ? 1400 : state==State::Working ? 10 : 30,nullptr);
 }
 // Never queue partials. A new snapshot is taken only when the GPU is free.
@@ -146,7 +145,7 @@ void tick() {
         updatePreview();
         std::move(levels+1,levels+24,levels);
         levels[23]=std::min(15,static_cast<int>(sqrt(mic.peak)*22));
-        InvalidateRect(panel,nullptr,FALSE);
+        renderPanel();
     } else if (state==State::Working) {
         if (!sameTarget()) discarded=true;
         if (job.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) return;
@@ -177,54 +176,42 @@ LRESULT CALLBACK keyboard(int code,WPARAM event,LPARAM data) {
     return CallNextHookEx(hook,code,event,data);
 }
 
-void paint(HWND w) {
-    PAINTSTRUCT ps{};
-    HDC dc=BeginPaint(w,&ps);
-    HDC back=CreateCompatibleDC(dc);
-    auto bmp=CreateCompatibleBitmap(dc,width,height);
-    auto old=SelectObject(back,bmp);
-    RECT box{0,0,width,height};
-    auto brush=(HBRUSH)GetStockObject(DC_BRUSH);
-    SetDCBrushColor(back,RGB(24,31,41));
-    FillRect(back,&box,brush);
-    SetBkMode(back,TRANSPARENT);
-    SetTextColor(back,RGB(232,246,250));
-    HFONT font=CreateFontW(-16,0,0,0,FW_MEDIUM,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,L"Microsoft YaHei UI");
-    auto prev=SelectObject(back,font);
-    if (state==State::Recording && demoAudio.empty()) {
-        SetDCBrushColor(back,RGB(90,227,190));
-        for (int i=0;i<24;i++) {
-            int h=2+levels[i];
-            RECT bar{19+i*6,26-h,22+i*6,26+h};
-            FillRect(back,&bar,brush);
+void renderPanel() {
+    auto display=MonitorFromWindow(GetForegroundWindow(),MONITOR_DEFAULTTOPRIMARY);
+    MONITORINFO monitor{sizeof monitor};
+    if (!GetMonitorInfoW(display,&monitor)) return;
+    auto r=monitor.rcWork;
+    UINT dx=96,dy=96;
+    GetDpiForMonitor(display,MDT_EFFECTIVE_DPI,&dx,&dy);
+    float scale=std::min(dx/96.f,(r.right-r.left)/398.f);
+    overlay::Frame frame{scale,state==State::Notice,state==State::Working,
+        state==State::Notice?label:preview,state==State::Recording?int(elapsed(pressed)/1000):0,levels};
+    const int width=frame.width(),height=frame.height();
+    BITMAPINFO info{};
+    info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=width;
+    info.bmiHeader.biHeight=-height;
+    info.bmiHeader.biPlanes=1;
+    info.bmiHeader.biBitCount=32;
+    void* bits=nullptr;
+    HDC dc=CreateCompatibleDC(nullptr);
+    if (!dc) return;
+    auto dib=CreateDIBSection(dc,&info,DIB_RGB_COLORS,&bits,nullptr,0);
+    if (dib) {
+        {
+            Gdiplus::Bitmap image(width,height,4*width,PixelFormat32bppPARGB,static_cast<BYTE*>(bits));
+            frame.draw(image);
         }
-        int sec=int(elapsed(pressed)/1000);
-        wchar_t timer[32];
-        swprintf_s(timer,L"%02d:%02d",sec/60,sec%60);
-        label=timer;
-        box.left=width-90;
+        auto previous=SelectObject(dc,dib);
+        POINT dst{(r.left+r.right-width)/2,r.bottom-height-LONG(14*scale)},src{};
+        SIZE size{width,height};
+        BLENDFUNCTION blend{AC_SRC_OVER,0,255,AC_SRC_ALPHA};
+        if (!UpdateLayeredWindow(panel,nullptr,&dst,&size,dc,&src,0,&blend,ULW_ALPHA))
+            fprintf(stderr,"Overlay update failed: %lu\n",GetLastError());
+        SelectObject(dc,previous);
+        DeleteObject(dib);
     }
-    if (state==State::Recording || state==State::Working) {
-        box.bottom=48;
-        RECT line{20,43,width-20,height-6};
-        std::wstring text=preview.empty()?L"正在聆听…":preview;
-        SIZE size{};
-        GetTextExtentPoint32W(back,text.data(),int(text.size()),&size);
-        // Keep the latest words visible when the transcript is wider than the panel.
-        int saved=SaveDC(back);
-        IntersectClipRect(back,line.left,line.top,line.right,line.bottom);
-        line.left=std::min(line.left,line.right-size.cx);
-        DrawTextW(back,text.c_str(),-1,&line,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_NOPREFIX);
-        RestoreDC(back,saved);
-    }
-    DrawTextW(back,label.c_str(),-1,&box,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-    BitBlt(dc,0,0,width,height,back,0,0,SRCCOPY);
-    SelectObject(back,prev);
-    DeleteObject(font);
-    SelectObject(back,old);
-    DeleteObject(bmp);
-    DeleteDC(back);
-    EndPaint(w,&ps);
+    DeleteDC(dc);
 }
 LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
     switch(m) {
@@ -257,7 +244,7 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
             KillTimer(panel,2);
         }
         break;
-    case WM_PAINT: paint(w); break;
+    case WM_PAINT: ValidateRect(w,nullptr); break;
     case TRAY:
         if (lp==WM_RBUTTONUP) {
             POINT pt{};
@@ -324,6 +311,8 @@ bool selfTest(HINSTANCE instance) {
 }
 
 int desktop(Engine& model,bool test,Samples audio) {
+    SetThreadDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    overlay::Runtime graphics;
     demoAudio=std::move(audio);
     engine=&model;
     auto instance=GetModuleHandle(nullptr);
@@ -333,10 +322,8 @@ int desktop(Engine& model,bool test,Samples audio) {
     wc.lpszClassName=L"TASR.Panel";
     if (!RegisterClassW(&wc)) throw std::runtime_error("Window registration failed");
     panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TOPMOST|WS_EX_TRANSPARENT|WS_EX_LAYERED,
-        wc.lpszClassName,L"T-ASR",WS_POPUP,0,0,width,height,nullptr,nullptr,instance,nullptr);
+        wc.lpszClassName,L"T-ASR",WS_POPUP,0,0,1,1,nullptr,nullptr,instance,nullptr);
     if (!panel) throw std::runtime_error("Overlay failed");
-    SetLayeredWindowAttributes(panel,0,244,LWA_ALPHA);
-    SetWindowRgn(panel,CreateRoundRectRgn(0,0,width+1,height+1,38,38),TRUE);
     tray.cbSize=sizeof tray;
     tray.hWnd=panel;
     tray.uID=1;
@@ -355,7 +342,7 @@ int desktop(Engine& model,bool test,Samples audio) {
     puts("Hold Right Ctrl to speak. Esc cancels. Right-click tray icon to exit.");
     if (!demoAudio.empty()) show(State::Notice,L"演示模式 · 使用固定样音");
     else if (!waveInGetNumDevs()) show(State::Notice,L"未检测到麦克风");
-    else show(State::Notice,L"T-ASR 流式预览已就绪 · 按住右 Ctrl");
+
     MSG msg{};
     while (GetMessageW(&msg,nullptr,0,0)>0) {
         TranslateMessage(&msg);
