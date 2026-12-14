@@ -1,6 +1,7 @@
 #pragma once
 #include <audiocpp.h>
 #include "terms.h"
+#include "digits.h"
 #include <chrono>
 #include <filesystem>
 #include <memory>
@@ -65,6 +66,6 @@ struct Engine {
         std::unique_ptr<audiocpp_result, decltype(&audiocpp_result_free)> guard(result, audiocpp_result_free);
         const char *text{}, *language{};
         check(audiocpp_result_text(result, &text, &language));
-        return text ? terms.normalize(text) : "";
+        return text ? dictation::formatDigits(terms.normalize(text)) : "";
     }
 };
