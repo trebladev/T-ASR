@@ -1,4 +1,3 @@
-#define NOMINMAX
 #include <tasr/recognizer.h>
 #include "asr/incremental.h"
 #include "text/vocabulary.h"
@@ -15,9 +14,8 @@ struct Recognizer::Impl {
     Impl(Engine& model, VocabularyPaths files) : engine(model), paths(std::move(files)) {}
 
     std::string decode(const Samples& pcm, const std::string& hint) {
-        const auto& terms = vocabulary->terms;
-        auto raw = engine.decode(pcm, terms.prompt(hint));
-        return dictation::formatDigits(terms.normalize(raw));
+        auto raw = engine.decode(pcm, vocabulary->prompt(hint));
+        return dictation::formatDigits(vocabulary->terms->normalize(raw));
     }
 };
 
@@ -30,7 +28,7 @@ Recognizer::~Recognizer() = default;
 
 void Recognizer::begin() {
     const auto& paths = impl_->paths;
-    impl_->vocabulary.reload(paths.base.c_str(), paths.extra.c_str(), paths.rules.c_str());
+    impl_->vocabulary.reload(paths.base, paths.extra, paths.rules, paths.hints);
     impl_->stream = Incremental{};
 }
 

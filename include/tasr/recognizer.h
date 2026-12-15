@@ -6,6 +6,7 @@ struct VocabularyPaths {
     std::string base = "config/terms.txt";
     std::string extra = "config/infra.txt";
     std::string rules = "config/regex.txt";
+    std::string hints = "config/hints.tsv";
 };
 
 // Engine must outlive this object. All methods are called serially.

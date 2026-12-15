@@ -37,17 +37,17 @@ int main() {
     std::ofstream(rules)<<"# sample\n第([0-9]+)版 => v$1\n阿(.) => A$1\n";
     VocabularyStore store;
     store.reload(base,extra,rules);
-    assert(store->terms.normalize("酷达阿克")=="CUDAArc");
+    assert(store->terms->normalize("酷达阿克")=="CUDAArc");
     assert(store->replace("第12版第3版阿明")=="v12v3A明");
     std::ofstream(base)<<"Vulkan|火山\n";
     std::ofstream(extra)<<"[计算]\nIntel|英特尔\n";
     std::ofstream(rules)<<"( => broken\n";
     store.reload(base,extra,rules);
-    assert(store->terms.normalize("酷达")=="CUDA");
+    assert(store->terms->normalize("酷达")=="CUDA");
     assert(store->replace("第12版")=="v12");
     std::ofstream(rules)<<"模型 => model\nmodel => MODEL\n";
     store.reload(base,extra,rules);
-    assert(store->terms.normalize("火山英特尔")=="VulkanIntel");
+    assert(store->terms->normalize("火山英特尔")=="VulkanIntel");
     assert(store->replace("模型")=="MODEL");
     puts("Incremental and vocabulary reload tests passed.");
 }

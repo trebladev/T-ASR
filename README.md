@@ -70,7 +70,9 @@ CUDA|酷达|库达|酷答
 FP8|FP八
 ```
 
-保存 UTF-8 词表或 [regex.txt](config/regex.txt) 后，下一轮听写会自动重新加载。正则规则在术语纠正、数字转换和分段拼接后执行。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、正则示例与资料来源](docs/vocabulary.md)。
+[hints.tsv](config/hints.tsv) 是可选的大词库入口。用一个 Tab 分开触发词和提示词。预览命中触发词后，下一次推理最多补充 8 个候选。**这里的词只进入模型提示，不直接替换识别结果。** 默认只提供注释示例。
+
+词库索引常驻内存。保存 UTF-8 词表或 [regex.txt](config/regex.txt) 后，下一轮听写检查变化并刷新。正则规则在术语纠正、数字转换和分段拼接后执行。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、正则示例与资料来源](docs/vocabulary.md)。
 
 ## 测试与演示
 
@@ -90,6 +92,18 @@ FP8|FP八
 演示、自测和基准测试需先生成样音。演示和桌面自测与常规听写互斥。自测按固定中文句子逐字比对，语音包和标点差异可能影响结果。
 
 默认使用原始 BF16 权重。转换自定义模型目录时使用 `./convert.ps1 -ModelDir $env:TASR_MODEL`。启动前可将 `TASR_MODEL` 指向生成的 GGUF 文件。详见[性能数据与复测方法](docs/benchmarks.md)。
+
+## 单独构建核心库
+
+桌面客户端需要 Windows。单独构建 C++17 静态库只需提供 audio.cpp 的 C 头文件，默认从 `vendor/include` 查找。可用 `-DAUDIOCPP_INCLUDE_DIR=...` 指定目录。非 Windows 下最终链接应用时，请通过 `-DAUDIOCPP_LIBRARY=...` 提供目标平台的库或自行链接。
+
+```sh
+cmake -S . -B build/core -DTASR_BUILD_APP=OFF -DTASR_BUILD_CORE=ON
+cmake --build build/core --config Release
+ctest --test-dir build/core -C Release --output-on-failure
+```
+
+只测文本、分段和调度时将两个选项都设为 `OFF`，无需 audio.cpp。浮窗测试仅在 Windows 构建。
 
 ## 工作方式与限制
 

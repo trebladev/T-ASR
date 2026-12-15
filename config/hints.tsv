@@ -1,0 +1,4 @@
+# 只参与提示，不替换文本。每行一个触发词和一个提示词，中间为 Tab。
+# Hopper	TMA
+# Hopper	WGMMA
+# 先进封装	CoWoS

@@ -1,6 +1,8 @@
 #include <tasr/engine.h>
 #include <audiocpp.h>
 #include <cstdio>
+#include <algorithm>
+#include <cctype>
 #include <fstream>
 #include <stdexcept>
 
@@ -47,7 +49,9 @@ struct Engine::Impl {
         int id{};
         check(audiocpp_session_backend(session, &name, &id, &device, &desc));
         printf("Backend: %s %s %s\n", name?name:"", device?device:"", desc?desc:"");
-        if (!name || _stricmp(name,requested.c_str()))
+        std::string actual=name?name:"";
+        std::transform(actual.begin(),actual.end(),actual.begin(),[](unsigned char c){ return char(std::tolower(c)); });
+        if (actual!=requested)
             throw std::runtime_error("Requested backend unavailable: " + requested);
     }
 };
