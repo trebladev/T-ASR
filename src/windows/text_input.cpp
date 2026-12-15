@@ -26,6 +26,8 @@ bool TextInput::typeText(const std::string& utf8) const {
     auto s=wide(utf8);
     std::vector<INPUT> keys;
     for (wchar_t c:s) {
+        // A Unicode line separator doesn't press Enter in chat applications.
+        if (c==L'\n') c=L'\u2028';
         if (c<32) continue;
         INPUT key{};
         key.type=INPUT_KEYBOARD;

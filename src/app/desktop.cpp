@@ -6,12 +6,12 @@
 #include "app/desktop.h"
 #include "app/dictation.h"
 #include "app/history.h"
+#include "app/polish.h"
 #include "app/time.h"
 #include "audio/microphone.h"
 #include "windows/overlay.h"
 #include "windows/instance.h"
 #include "windows/text_input.h"
-#include "../../polish.h"
 
 using tasr::Samples;
 
@@ -347,6 +347,12 @@ int Desktop::run(tasr::Recognizer& model,bool test) {
     tray.hIcon=LoadIconW(nullptr,IDI_APPLICATION);
     wcscpy_s(tray.szTip,L"T-ASR • 按住右 Ctrl 说话，Esc 取消");
     if (test) {
+        if (polish::enabled()) {
+            logging=false;
+            recognizer.live=true;
+            recognizer.cleaner.warm();
+            if (!recognizer.cleaner.waitReady()) return 1;
+        }
         bool ok=selfTest(instance, model);
         DestroyWindow(panel);
         return ok?0:1;
