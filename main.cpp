@@ -25,6 +25,8 @@ int wmain(int argc, wchar_t** argv) try {
     GetEnvironmentVariableW(L"USERPROFILE",profile,32768);
     fs::path model = *path ? fs::path(path) : fs::path(profile) /
         L".cache/modelscope/hub/models/Qwen/Qwen3-ASR-1___7B";
+    if (!*path && !fs::exists(model) && fs::exists("models/Qwen3-ASR-0.6B/model.safetensors"))
+        model = "models/Qwen3-ASR-0.6B";
     bool bench = argc >= 3 && !wcscmp(argv[1],L"--bench");
     bool test = argc==2 && !wcscmp(argv[1],L"--self-test");
     bool demo = argc==2 && !wcscmp(argv[1],L"--demo");

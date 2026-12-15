@@ -1,8 +1,8 @@
 # T-ASR
 
-**按住右 Ctrl 说话，松开后将文字输入当前窗口。** T-ASR 是一款面向 Windows x64 和 NVIDIA GPU 的本地听写工具，使用 C++17、[audio.cpp](https://github.com/0xShug0/audio.cpp) 和 [Qwen3-ASR-1.7B](https://modelscope.cn/models/Qwen/Qwen3-ASR-1.7B) 实现。完成安装后，听写无需联网、Python、WSL2 或后台 HTTP 服务。
+**按住右 Ctrl 说话，松开后将文字输入当前窗口。** T-ASR 是一款 Windows x64 本地听写工具，支持 Intel Arc（Vulkan）和 NVIDIA（CUDA）。使用 C++17、[audio.cpp](https://github.com/0xShug0/audio.cpp) 和 Qwen3-ASR 实现。完成安装后，听写无需联网、Python、WSL2 或后台 HTTP 服务。
 
-录音时，浮窗会显示音量、时长和实时转写。松键后，模型重新识别整段录音，只向输入框提交一次最终文字。内置 AI 基础设施、HPC 和 NVIDIA 术语表，可将“酷达、BF 幺六、FP 八”等写法纠正为 **CUDA、BF16、FP8**。
+录音时，浮窗会显示音量、时长和实时转写。程序利用说话停顿提前识别分段，松键后处理剩余语音，只向输入框提交一次最终文字。内置 AI 基础设施、HPC 和 NVIDIA 术语表，可将“酷达、BF 幺六、FP 八”等写法纠正为 **CUDA、BF16、FP8**。
 
 预览和最终输入都会根据上下文整理数字。
 
@@ -15,7 +15,8 @@
 
 - Windows x64、PowerShell 7、可用的 `curl.exe` 和 `tar.exe`。
 - Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。构建脚本默认查找 Community 版，其他版本请先进入 x64 开发者命令行，再启动 `pwsh`。
-- NVIDIA 显卡、驱动和 CUDA 13 运行库。测试环境为 RTX 4090、CUDA 13.2 和 audio.cpp 的 CUDA 13.3 开发包。其他硬件配置尚未验证。
+- Intel Arc 需要支持 Vulkan 的显卡驱动。使用预编译库，无需安装 Vulkan SDK 或 CUDA。
+- 使用 CUDA 时需要 NVIDIA 显卡、驱动和 CUDA 13 运行库。原测试环境为 RTX 4090、CUDA 13.2 和 audio.cpp 的 CUDA 13.3 开发包。
 
 ### 2. 准备模型
 
@@ -27,7 +28,9 @@
 %USERPROFILE%\.cache\modelscope\hub\models\Qwen\Qwen3-ASR-1___7B
 ```
 
-如使用其他路径，在启动程序的同一个 PowerShell 窗口里指定实际目录。
+也可以将 [Qwen3-ASR-0.6B](https://modelscope.cn/models/Qwen/Qwen3-ASR-0.6B) 的完整单文件权重、配置和分词器放入仓库的 `models/Qwen3-ASR-0.6B/`。未设置 `TASR_MODEL` 且上述 1.7B 缓存目录不存在时，程序会自动选择该模型。
+
+如使用其他路径，在启动程序的同一个 PowerShell 窗口里指定实际目录。该设置优先于自动选择。
 
 ```powershell
 $env:TASR_MODEL = 'D:\models\Qwen3-ASR-1.7B'
@@ -38,9 +41,12 @@ $env:TASR_MODEL = 'D:\models\Qwen3-ASR-1.7B'
 在仓库根目录运行以下命令。首次安装从 GitHub 下载固定版本的 audio.cpp 开发库、转换工具和分片配置，校验 SHA-256 后编译。后续启动只需运行 `run.cmd`。
 
 ```powershell
-./setup.ps1
+# Intel Arc
+./setup.ps1 -Backend vulkan
 ./run.cmd
 ```
+
+NVIDIA 用户执行 `./setup.ps1 -Backend cuda`（默认）。切换后端前先退出程序，再重新执行对应的安装命令。安装脚本在 `vendor/backend.txt` 中记录当前开发库的后端。Vulkan 使用设备 0，启动时检查控制台的 `Backend: vulkan Vulkan0 Intel(R) Arc(TM) Graphics`。如果实际后端与所选后端不符，程序会报错退出。
 
 看到 `Ready` 后，在记事本等应用中点选文本框。程序在托盘运行，保留控制台用于查看延迟。请通过启动脚本运行，以便加载依赖库。
 
@@ -64,14 +70,14 @@ CUDA|酷达|库达|酷答
 FP8|FP八
 ```
 
-编辑 UTF-8 词表后重启生效。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、匹配机制与资料来源](docs/vocabulary.md)。
+保存 UTF-8 词表或 [regex.txt](regex.txt) 后，下一轮听写会自动重新加载。正则规则在术语纠正、数字转换和分段拼接后执行。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、正则示例与资料来源](docs/vocabulary.md)。
 
 ## 测试与演示
 
 | 命令 | 用途 |
 | --- | --- |
 | `./build.cmd` | 修改代码后重新构建，先退出托盘程序 |
-| `./build.cmd test` | 测试术语、别名、话题匹配和数字格式，只需 MSVC |
+| `./build.cmd test` | 测试术语、数字、词库重载、正则、分段和浮窗，只需 MSVC 和 Windows SDK |
 | `./build.cmd speech-test` | 从当前源码单独编译，合成普通话样音并通过本机 ASR 检查金额、验证码和日常用语 |
 | `./sample.ps1` | 使用 Windows 中文 SAPI 语音生成本地测试样音 `test.pcm` |
 | `./demo.cmd` | 用样音模拟听写，无需麦克风 |
@@ -88,7 +94,7 @@ FP8|FP八
 ## 工作方式与限制
 
 - [desktop.cpp](desktop.cpp) 负责全局快捷键、浮窗和 Unicode 输入。[mic.h](mic.h) 使用 WinMM 采集 16 kHz 单声道音频。小于 250 毫秒、近乎静音或超过 120 秒的录音会被丢弃。
-- [engine.h](engine.h) 复用常驻 GPU 的推理会话。预览约每半秒尝试识别最近 8 秒，GPU 忙时跳过中间帧。松键时等待当前预览完成，再识别整段，因此预览可能变化，松键延迟也包含等待时间。
+- [incremental.h](incremental.h) 用 20 毫秒帧的音量估计语音活动，约 600 毫秒静音后在停顿中间切分。每轮听写只在内存中保留已确认的前文，预览约每半秒尝试识别未确认部分的最近 8 秒。松键时等待正在执行的推理，再补齐未确认部分。连续讲话没有停顿或背景噪声较大时，仍可能整段识别。独立的 `--bench` 始终测整段推理。
 - 正常听写不写入录音文件、识别历史或剪贴板。基准测试会在控制台打印首轮文本。程序只检查 Win32 窗口和控件焦点，无法可靠区分同一网页里的不同输入框。请避免在敏感输入框中使用。
 - 若无麦克风，检查 Windows 的声音输入设备和桌面应用麦克风权限。部分管理员窗口或自定义编辑器可能不接受 `SendInput`。
 

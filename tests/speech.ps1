@@ -1,6 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-$env:Path = "$root\vendor\libs;$env:CUDA_PATH\bin\x64;$env:CUDA_PATH\bin;$env:Path"
+if ($env:CUDA_PATH) { $env:Path = "$env:CUDA_PATH\bin\x64;$env:CUDA_PATH\bin;$env:Path" }
+$env:Path = "$root\vendor\libs;$env:Path"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $pcm = "$root\out\speech-test.pcm"
 $cases = @(
@@ -11,6 +12,7 @@ $cases = @(
 )
 & "$root\sample.ps1" -Text (($cases.Say -join '。') + '。') -OutputPath $pcm
 $lines = & "$root\out\T-ASR-speech-test.exe" --bench $pcm 1
+$lines | Where-Object { $_ -match '^Backend: ' } | Write-Host
 if ($LASTEXITCODE) { throw "ASR failed ($LASTEXITCODE)" }
 $first = $lines | Where-Object { $_ -match '^First .*? ms \| ' }
 if (!$first) { throw 'Missing benchmark transcript' }

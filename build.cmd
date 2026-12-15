@@ -19,6 +19,10 @@ if errorlevel 1 exit /b 1
 out\terms.exe
 if not "%errorlevel%"=="0" exit /b 1
 echo Vocabulary and number tests passed.
+cl /nologo /utf-8 /O2 /std:c++17 /EHsc /W4 tests\incremental.cpp /Foout\incremental.obj /Feout\incremental.exe
+if errorlevel 1 exit /b 1
+out\incremental.exe
+if errorlevel 1 exit /b 1
 cl /nologo /utf-8 /O2 /std:c++17 /EHsc /W4 tests\overlay.cpp /Foout\overlay.obj /Feout\overlay.exe
 if errorlevel 1 exit /b 1
 out\overlay.exe

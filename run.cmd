@@ -1,7 +1,8 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-set "PATH=%CD%\vendor\libs;%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
+if defined CUDA_PATH set "PATH=%CUDA_PATH%\bin\x64;%CUDA_PATH%\bin;%PATH%"
+set "PATH=%CD%\vendor\libs;%PATH%"
 set "app=T-ASR.exe"
 if exist out\T-ASR-ui.exe (
   pushd out

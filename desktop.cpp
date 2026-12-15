@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <future>
 #include "mic.h"
+#include "incremental.h"
 #include "overlay.h"
 #include <shellscalingapi.h>
 #pragma comment(lib,"shcore.lib")
@@ -22,7 +23,7 @@ Samples demoAudio;
 std::future<std::string> job;
 std::future<std::string> partial;
 std::wstring preview;
-std::string topicText;
+std::shared_ptr<Incremental> recording;
 size_t lastFrame{};
 bool stale{};
 void renderPanel();
@@ -77,7 +78,7 @@ bool typeText(const std::string& utf8) {
 void show(State next,const wchar_t* message) {
     if (next!=State::Recording && next!=State::Working) {
         preview.clear();
-        topicText.clear();
+        recording.reset();
         stale=true;
         if (partial.valid()) SetTimer(panel,2,50,nullptr);
     }
@@ -89,27 +90,31 @@ void show(State next,const wchar_t* message) {
     ShowWindow(panel,SW_SHOWNOACTIVATE);
     SetTimer(panel,1,state==State::Notice ? 1400 : state==State::Working ? 10 : 30,nullptr);
 }
+std::string transcribe(Incremental& stream,const Samples& pcm,bool final) {
+    auto result=stream.process(pcm,final,[](const Samples& audio,const std::string& hint) {
+        return engine->decode(audio,hint);
+    });
+    return engine->vocabulary->replace(result);
+}
 // Never queue partials. A new snapshot is taken only when the GPU is free.
 void updatePreview() {
     if (partial.valid()) {
         if (partial.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready) return;
         try {
             auto text=partial.get();
-            if (!stale && !text.empty()) {
-                preview=wide(text);
-                topicText=std::move(text);
-            }
+            if (!stale) preview=wide(text);
         } catch (const std::exception& e) { fprintf(stderr,"Preview: %s\n",e.what()); }
     }
     const auto& source=demoAudio.empty()?mic.captured():demoAudio;
     size_t end=demoAudio.empty()?source.size():std::min(source.size(),size_t(elapsed(pressed)*16));
     if (end-lastFrame<8000 && !(end==demoAudio.size() && end>lastFrame)) return;
+    bool first=lastFrame==0;
     lastFrame=end;
-    auto first=source.begin()+(end>128000?end-128000:0);
-    auto last=source.begin()+end;
-    if (std::none_of(last-std::min<size_t>(end,9600),last,[](float x){return std::abs(x)>0.002f;})) return;
     stale=false;
-    partial=std::async(std::launch::async,[pcm=Samples(first,last),hint=topicText] { return engine->run(pcm,hint); });
+    partial=std::async(std::launch::async,[pcm=Samples(source.begin(),source.begin()+end),stream=recording,first] {
+        if (first) engine->vocabulary.reload();
+        return transcribe(*stream,pcm,false);
+    });
 }
 void cancel() {
     if (state==State::Recording) mic.stop();
@@ -126,14 +131,10 @@ void finish() {
     discarded=false;
     show(State::Working,L"正在识别…");
     // Serialize use of the single audio.cpp session without blocking the UI.
-    job=std::async(std::launch::async,[pcm=std::move(audio),prior=std::move(partial),hint=topicText,skip=stale]() mutable {
-        if (prior.valid()) {
-            try {
-                auto latest=prior.get();
-                if (!skip && !latest.empty()) hint=std::move(latest);
-            } catch (const std::exception&) { /* Final decode can still use the last preview. */ }
-        }
-        return engine->run(pcm,hint);
+    job=std::async(std::launch::async,[pcm=std::move(audio),prior=std::move(partial),stream=recording,first=lastFrame==0]() mutable {
+        if (prior.valid()) prior.wait();
+        if (first) engine->vocabulary.reload();
+        return transcribe(*stream,pcm,true);
     });
 }
 void tick() {
@@ -224,7 +225,7 @@ LRESULT CALLBACK windowProc(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
             lastFrame=0;
             stale=true;
             preview.clear();
-            topicText.clear();
+            recording=std::make_shared<Incremental>();
             KillTimer(panel,2);
             std::fill_n(levels,24,0);
             if (demoAudio.empty()) {
@@ -307,7 +308,20 @@ bool selfTest(HINSTANCE instance) {
     DestroyWindow(edit);
     testEdit=nullptr;
     printf("Final text in isolated edit: %s (%zu chars)\n",ok?"PASS":"FAIL",wcslen(buf));
-    return ok && live;
+    // Exercise a natural pause and release with the actual model. No input
+    // is injected, and the already finalized prefix must not be replayed.
+    Incremental stream;
+    auto sample=demoAudio;
+    sample.resize(sample.size()+16000,0);
+    auto prefix=transcribe(stream,sample,false);
+    auto begin=Clock::now();
+    auto reused=transcribe(stream,sample,true);
+    printf("Release during silence (decode only): %.1f ms\n",elapsed(begin));
+    sample.insert(sample.end(),demoAudio.begin(),demoAudio.end());
+    auto both=transcribe(stream,sample,true);
+    bool segmented=wide(prefix)==buf && prefix==reused && both==prefix+prefix;
+    printf("Two segments with pause: %s\n",segmented?"PASS":"FAIL");
+    return ok && live && segmented;
 }
 
 int desktop(Engine& model,bool test,Samples audio) {
