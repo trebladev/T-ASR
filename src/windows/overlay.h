@@ -91,3 +91,7 @@ struct Frame {
     }
 };
 }
+
+namespace overlay {
+void render(HWND panel, Frame frame);
+}

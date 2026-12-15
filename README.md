@@ -14,7 +14,7 @@
 ### 1. 准备环境
 
 - Windows x64、PowerShell 7、可用的 `curl.exe` 和 `tar.exe`。
-- Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。构建脚本默认查找 Community 版，其他版本请先进入 x64 开发者命令行，再启动 `pwsh`。
+- Visual Studio 2022 的“使用 C++ 的桌面开发”工作负载及 Windows SDK。安装 CMake 3.21 或更高版本，并确保 `cmake` 和 `ctest` 在 PATH 中。
 - Intel Arc 需要支持 Vulkan 的显卡驱动。使用预编译库，无需安装 Vulkan SDK 或 CUDA。
 - 使用 CUDA 时需要 NVIDIA 显卡、驱动和 CUDA 13 运行库。原测试环境为 RTX 4090、CUDA 13.2 和 audio.cpp 的 CUDA 13.3 开发包。
 
@@ -63,21 +63,21 @@ NVIDIA 用户执行 `./setup.ps1 -Backend cuda`（默认）。切换后端前先
 
 ## 技术词库
 
-[基础词表](terms.txt) 中的 10 个高频词始终参与提示。[专业词表](infra.txt) 包含 12 组共 350 个术语。程序根据本轮预览匹配话题，从中选取最多 8 个词补充提示。两份词表都参与最终拼写纠正。
+[基础词表](config/terms.txt) 中的 10 个高频词始终参与提示。[专业词表](config/infra.txt) 包含 12 组共 350 个术语。程序根据本轮预览匹配话题，从中选取最多 8 个词补充提示。两份词表都参与最终拼写纠正。
 
 ```text
 CUDA|酷达|库达|酷答
 FP8|FP八
 ```
 
-保存 UTF-8 词表或 [regex.txt](regex.txt) 后，下一轮听写会自动重新加载。正则规则在术语纠正、数字转换和分段拼接后执行。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、正则示例与资料来源](docs/vocabulary.md)。
+保存 UTF-8 词表或 [regex.txt](config/regex.txt) 后，下一轮听写会自动重新加载。正则规则在术语纠正、数字转换和分段拼接后执行。谐音规则可能误改同音人名或品牌，可删除相应变体。详见[词表格式、正则示例与资料来源](docs/vocabulary.md)。
 
 ## 测试与演示
 
 | 命令 | 用途 |
 | --- | --- |
 | `./build.cmd` | 修改代码后重新构建，先退出托盘程序 |
-| `./build.cmd test` | 测试术语、数字、词库重载、正则、分段和浮窗，只需 MSVC 和 Windows SDK |
+| `./build.cmd test` | 测试术语、数字、词库重载、正则、分段和浮窗，需要 CMake、MSVC 和 Windows SDK，无需模型或 GPU |
 | `./build.cmd speech-test` | 从当前源码单独编译，合成普通话样音并通过本机 ASR 检查金额、验证码和日常用语 |
 | `./sample.ps1` | 使用 Windows 中文 SAPI 语音生成本地测试样音 `test.pcm` |
 | `./demo.cmd` | 用样音模拟听写，无需麦克风 |
@@ -93,11 +93,15 @@ FP8|FP八
 
 ## 工作方式与限制
 
-- [desktop.cpp](desktop.cpp) 负责全局快捷键、浮窗和 Unicode 输入。[mic.h](mic.h) 使用 WinMM 采集 16 kHz 单声道音频。小于 250 毫秒、近乎静音或超过 120 秒的录音会被丢弃。
-- [incremental.h](incremental.h) 用 20 毫秒帧的音量估计语音活动，约 600 毫秒静音后在停顿中间切分。每轮听写只在内存中保留已确认的前文，预览约每半秒尝试识别未确认部分的最近 8 秒。松键时等待正在执行的推理，再补齐未确认部分。连续讲话没有停顿或背景噪声较大时，仍可能整段识别。独立的 `--bench` 始终测整段推理。
+- [CMakeLists.txt](CMakeLists.txt) 定义核心静态库 `tasr_core`、桌面程序 `tasr` 和测试目标 `tasr_tests`。根目录命令保持兼容，PowerShell 脚本实现在 [scripts](scripts/)。
+- [include/tasr](include/tasr/) 是公开接口。创建 `tasr::Engine` 加载模型，再用 `tasr::Recognizer` 调用 `run(pcm)` 识别整段。增量听写每轮先调用 `begin()`，再传入逐渐增长的完整音频 `process(pcm, false)`，松键时调用 `process(pcm, true)`。同一个引擎需要串行使用，且必须比识别器更晚销毁。
+- [src/asr](src/asr/) 管理推理和分段，[src/text](src/text/) 管理文本规则。[听写会话](src/app/dictation.h) 串行调度预览和最终识别，[输入模块](src/windows/text_input.cpp) 检查焦点并发送文字。
+- 默认相对路径从仓库根目录解析。词表及正则已移至 [config](config/)，升级时请将自定义规则合并到对应文件。
+- [desktop.cpp](src/app/desktop.cpp) 负责全局快捷键、浮窗和桌面事件。[microphone.h](src/audio/microphone.h) 使用 WinMM 采集 16 kHz 单声道音频。小于 250 毫秒、近乎静音或超过 120 秒的录音会被丢弃。
+- [incremental.h](src/asr/incremental.h) 用 20 毫秒帧的音量估计语音活动，约 600 毫秒静音后在停顿中间切分。每轮听写只在内存中保留已确认的前文，预览约每半秒尝试识别未确认部分的最近 8 秒。松键时等待正在执行的推理，再补齐未确认部分。连续讲话没有停顿或背景噪声较大时，仍可能整段识别。独立的 `--bench` 始终测整段推理。
 - 正常听写不写入录音文件、识别历史或剪贴板。基准测试会在控制台打印首轮文本。程序只检查 Win32 窗口和控件焦点，无法可靠区分同一网页里的不同输入框。请避免在敏感输入框中使用。
 - 若无麦克风，检查 Windows 的声音输入设备和桌面应用麦克风权限。部分管理员窗口或自定义编辑器可能不接受 `SendInput`。
 
 ## 第三方依赖
 
-[最新版构建脚本](setup.ps1) 固定使用 [audio.cpp v0.9.8-mr3-acemusic](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic)。开发包中的许可文件安装在 `vendor/LICENSE`。模型由 [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) 项目提供。依赖及模型的许可信息见各自的上游项目。
+[最新版构建脚本](scripts/setup.ps1) 固定使用 [audio.cpp v0.9.8-mr3-acemusic](https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic)。开发包中的许可文件安装在 `vendor/LICENSE`。模型由 [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) 项目提供。依赖及模型的许可信息见各自的上游项目。

@@ -1,7 +1,10 @@
 #pragma once
 #include <windows.h>
 #include <mmsystem.h>
-#include "engine.h"
+#include <tasr/audio.h>
+#include <algorithm>
+#include <stdexcept>
+#include <utility>
 #include <array>
 #include <cmath>
 
@@ -11,7 +14,7 @@ class Microphone {
     struct Block { WAVEHDR hdr{}; short data[320]{}; };
     std::array<Block, 32> blocks{};
     size_t head{};
-    Samples samples;
+    tasr::Samples samples;
     void append(Block& b) {
         for (size_t i=0; i<b.hdr.dwBytesRecorded/2; ++i) {
             float x=b.data[i]/32768.f;
@@ -23,11 +26,11 @@ class Microphone {
         if (result!=MMSYSERR_NOERROR) throw std::runtime_error("Cannot open or read the default microphone.");
     }
 public:
-    const Samples& captured() const { return samples; }
+    const tasr::Samples& captured() const { return samples; }
     float peak{};
     ~Microphone() { stop(); }
     void start() {
-        WAVEFORMATEX format{WAVE_FORMAT_PCM,1,16000,32000,2,16,0};
+        WAVEFORMATEX format{WAVE_FORMAT_PCM,1,tasr::sampleRate,2*tasr::sampleRate,2,16,0};
         head=0;
         samples.clear();
         verify(waveInOpen(&device,WAVE_MAPPER,&format,0,0,CALLBACK_NULL));
@@ -50,7 +53,7 @@ public:
             head=(head+1)%blocks.size();
         }
     }
-    Samples stop() {
+    tasr::Samples stop() {
         if (device) {
             waveInReset(device);
             for (size_t i=0;i<blocks.size();++i) {

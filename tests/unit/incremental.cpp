@@ -1,6 +1,7 @@
+#undef NDEBUG // Keep assertions active in Release builds.
 #define NOMINMAX
-#include "../incremental.h"
-#include "../vocabulary.h"
+#include "asr/incremental.h"
+#include "text/vocabulary.h"
 #include <cassert>
 
 int main() {

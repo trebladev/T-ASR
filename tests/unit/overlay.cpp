@@ -1,6 +1,6 @@
 #define NOMINMAX
 #include <windows.h>
-#include "../overlay.h"
+#include "windows/overlay.h"
 #pragma comment(lib,"ole32.lib")
 int main(){
     overlay::Runtime runtime;

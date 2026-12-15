@@ -25,7 +25,7 @@ class Terms {
     }
 public:
     std::string context;
-    explicit Terms(const char* path="terms.txt",const char* extra="infra.txt") {
+    explicit Terms(const char* path="config/terms.txt",const char* extra="config/infra.txt") {
         load(path,false);
         load(extra,true);
         std::stable_sort(rules.begin(),rules.end(),[](const Rule& a,const Rule& b){

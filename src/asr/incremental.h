@@ -3,12 +3,12 @@
 #include <cmath>
 #include <cctype>
 #include <string>
-#include <vector>
+#include <tasr/audio.h>
 
 // 16 kHz mono. Each snapshot extends the previous one. Only one worker
 // touches a recording at a time, including the final pass after release.
 class Incremental {
-    using Audio = std::vector<float>;
+    using Audio = tasr::Samples;
     static constexpr size_t frame=320, hangover=30*frame;
     size_t scanned=0, start=0, voicedEnd=0, cut=0, voicedFrames=0;
     double noise=0.0003;
@@ -56,7 +56,7 @@ public:
         if (!final && (!voicedEnd || scanned-voicedEnd>=hangover)) return confirmed;
         // Keep the full uncommitted tail for final decoding, including quiet
         // utterances that never crossed the preview threshold.
-        size_t first=final ? start : std::max(start,pcm.size()>128000?pcm.size()-128000:0);
+        size_t first=final ? start : std::max(start,pcm.size()>8 * tasr::sampleRate?pcm.size()-8 * tasr::sampleRate:0);
         auto tail=decode(Audio(pcm.begin()+first,pcm.end()),hint);
         if (!tail.empty()) hint=tail;
         return join(confirmed,tail);

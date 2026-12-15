@@ -1,0 +1,45 @@
+cmake_minimum_required(VERSION 3.21)
+project(TASR LANGUAGES CXX)
+
+option(TASR_BUILD_APP "Build the offline engine and Windows client" ON)
+include(CTest)
+add_compile_options(/utf-8 /W4)
+add_compile_definitions(UNICODE _UNICODE)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Keep the paths used by run.cmd with multi-configuration generators.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_RELEASE "${PROJECT_SOURCE_DIR}/out")
+file(MAKE_DIRECTORY "${PROJECT_SOURCE_DIR}/out")
+
+if(TASR_BUILD_APP)
+    add_library(tasr_core STATIC src/asr/engine.cpp src/asr/recognizer.cpp)
+    target_compile_features(tasr_core PUBLIC cxx_std_17)
+    target_include_directories(tasr_core PUBLIC include PRIVATE src vendor/include)
+    target_compile_definitions(tasr_core PRIVATE AUDIOCPP_USE_DLL)
+    target_link_libraries(tasr_core PRIVATE "${PROJECT_SOURCE_DIR}/vendor/libs/audiocpp.lib")
+
+    add_library(tasr_desktop OBJECT
+        src/main.cpp src/app/desktop.cpp
+        src/windows/overlay.cpp src/windows/text_input.cpp)
+    target_include_directories(tasr_desktop PRIVATE src)
+    target_link_libraries(tasr_desktop PUBLIC tasr_core user32 shell32 winmm gdi32 shcore)
+
+    function(add_client target output)
+        add_executable(${target} ${ARGN})
+        target_link_libraries(${target} PRIVATE tasr_desktop)
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME "${output}")
+    endfunction()
+    add_client(tasr T-ASR)
+    add_client(tasr_ui T-ASR-ui EXCLUDE_FROM_ALL)
+    add_client(tasr_speech T-ASR-speech-test EXCLUDE_FROM_ALL)
+endif()
+
+if(BUILD_TESTING)
+    add_custom_target(tasr_tests)
+    foreach(name IN ITEMS terms incremental overlay dictation)
+        add_executable(test_${name} tests/unit/${name}.cpp)
+        target_include_directories(test_${name} PRIVATE include src)
+        add_dependencies(tasr_tests test_${name})
+        add_test(NAME ${name} COMMAND test_${name} WORKING_DIRECTORY "${PROJECT_SOURCE_DIR}")
+    endforeach()
+endif()

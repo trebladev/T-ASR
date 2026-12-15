@@ -21,8 +21,8 @@ class Vocabulary {
     }
 public:
     Terms terms;
-    explicit Vocabulary(const char* base="terms.txt",const char* extra="infra.txt",
-                        const char* path="regex.txt"):terms(base,extra) {
+    explicit Vocabulary(const char* base="config/terms.txt",const char* extra="config/infra.txt",
+                        const char* path="config/regex.txt"):terms(base,extra) {
         if (!path) return;
         std::ifstream file(path);
         if (!file && std::filesystem::exists(path)) throw std::runtime_error("Cannot open regex file");
@@ -62,7 +62,7 @@ class VocabularyStore {
     std::unique_ptr<const Vocabulary> active;
 public:
     const Vocabulary* operator->() const { return active.get(); }
-    void reload(const char* base="terms.txt",const char* extra="infra.txt",const char* path="regex.txt") {
+    void reload(const char* base="config/terms.txt",const char* extra="config/infra.txt",const char* path="config/regex.txt") {
         try {
             active=std::make_unique<Vocabulary>(base,extra,path);
         } catch (const std::exception& e) {

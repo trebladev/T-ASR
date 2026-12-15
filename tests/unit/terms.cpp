@@ -1,9 +1,10 @@
-#include "../terms.h"
-#include "../digits.h"
+#undef NDEBUG // Keep assertions active in Release builds.
+#include "text/terms.h"
+#include "text/digits.h"
 #include <cassert>
 int main() {
     Terms t;
-    for (auto file:{"terms.txt","infra.txt"}) {
+    for (auto file:{"config/terms.txt","config/infra.txt"}) {
         std::ifstream in(file);
         assert(in);
         std::string line;
