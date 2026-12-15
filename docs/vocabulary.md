@@ -8,6 +8,10 @@
 
 ## 大词库只提供候选
 
+默认数据取自 [ECDICT](https://github.com/skywind3000/ECDICT)（[MIT 许可](ECDICT-LICENSE.txt)）。将上游的 [ecdict.csv](https://raw.githubusercontent.com/skywind3000/ECDICT/master/ecdict.csv) 放入 `vendor/`，在项目根目录运行 `python scripts/import_ecdict.py` 可重建。脚本验证 SHA-256，从 770,611 行里取带「[计]」标记的首个中文释义，保留 4～16 个汉字的短语和部分有技术后缀的三字词，去掉对应多个英文拼写的触发词。部分译法较旧，建议按需校订。自定义条目写在 BEGIN ECDICT 和 END ECDICT 标记外，重新生成时同名自定义触发词优先。
+
+桌面标签使用下一轮提示的排序。L2 以胜出组的第一个线索为话题名，L3 显示实际新增的首个候选。两者独立排序，不表示模型置信度。极短录音若没有产生预览，就不会出现标签。
+
 [config/hints.tsv](../config/hints.tsv) 每行两个 UTF-8 字段，中间用一个 Tab 分隔，每个字段 1～96 字节。示例中第一列是预览里的触发词，第二列是下一次解码的候选提示。可以多行共用一个触发词。
 
 ```tsv

@@ -18,6 +18,7 @@ struct Engine::Impl {
     audiocpp_registry* registry{};
     audiocpp_model* model{};
     audiocpp_session* session{};
+    bool cuda=false;
     ~Impl() {
         if (session) audiocpp_session_free(session);
         if (model) audiocpp_model_free(model);
@@ -53,6 +54,7 @@ struct Engine::Impl {
         std::transform(actual.begin(),actual.end(),actual.begin(),[](unsigned char c){ return char(std::tolower(c)); });
         if (actual!=requested)
             throw std::runtime_error("Requested backend unavailable: " + requested);
+        cuda=actual=="cuda";
     }
 };
 
@@ -63,6 +65,7 @@ Engine::Engine(const std::filesystem::path& model, const std::filesystem::path& 
 }
 
 Engine::~Engine() = default;
+bool Engine::usesCuda() const { return impl_->cuda; }
 
 std::string Engine::decode(const Samples& pcm, const std::string& prompt) {
     std::unique_ptr<audiocpp_request, decltype(&audiocpp_request_free)> req(

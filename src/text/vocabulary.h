@@ -51,9 +51,9 @@ struct Vocabulary {
     std::shared_ptr<const Terms> terms;
     std::shared_ptr<const RegexRules> rules;
     std::shared_ptr<const HintIndex> hints;
-    std::string prompt(const std::string& preview) const {
-        auto result=terms->prompt(preview);
-        hints->append(preview,result);
+    std::string prompt(const std::string& preview,std::string* topic=nullptr,std::string* hint=nullptr) const {
+        auto result=terms->prompt(preview,topic);
+        hints->append(preview,result,hint);
         return result;
     }
     std::string replace(const std::string& text) const { return rules->replace(text); }

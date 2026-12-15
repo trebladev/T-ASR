@@ -1,0 +1,233 @@
+id	split	scenario	preview	topic	hints
+T1	dev	clean	这个权重做 INT8 量化以后，误差能接受吗？	量化	*
+T2	dev	oral	哎，那个精度啊，咱先别降到四比特。	量化	*
+T3	test	clean	把激活值裁剪到低比特能省多少？	量化	*
+T4	test	latin	先比较一下 bf16 和 Fp8 的溢出范围。	量化	*
+T5	test	noisy	比诶福幺六转成爱恩踢八以后有精渡损失。	量化	*
+T6	test	implied	权重每个参数只存四位，缩放因子按组共享。	量化	*
+T7	test	mixed	在 H100 上跑推理时先确认用哪种浮点精度。	量化	*
+T8	test	long	早上那份表里有两列数完全一样，我怀疑导出的时候选错了参数，麻烦重新核对一下权重和激活的量化方式，尤其是每通道的缩放系数。	量化	*
+T9	dev	clean	这代英伟达的芯片能装进工作站吗？	显卡	*
+T10	dev	latin	h100 和 A100 哪款更适合做对照？	显卡	*
+T11	test	clean	新买的显卡到货了，先检查核心数量。	显卡	*
+T12	test	oral	哦对，那个算力啊，厂商标的峰值是多少来着？	显卡	*
+T13	test	noisy	营伟达下一代显咔的功耗又增加了。	显卡	*
+T14	test	implied	你把四零九零插到主板最上面的槽里。	显卡	*
+T15	test	mixed	训练慢先别怪模型，你看机器到底装了几张卡，型号是 Blackwell 吗？	显卡	*
+T16	test	long	当时采购清单写的是两套水冷，验收的时候发现只装了一套，我现在得先查每块显卡的供电接口和出厂功耗，再问供应商少发了什么。	显卡	*
+T17	dev	clean	这块板子的显存只有二十四个 G。	显存	*
+T18	dev	oral	呃，带宽够吗，我是说卡到卡的读写。	显存	*
+T19	test	clean	把每个插槽的拓扑贴一下。	显存	*
+T20	test	latin	两张卡走的是 nvLINK 还是 pcie？	显存	*
+T21	test	noisy	显寸爆了，模型权重放不下了。	显存	*
+T22	test	implied	一张卡装不下整个模型，能把一半参数搬回主机内存吗？	显存	*
+T23	test	mixed	新显卡上的 CUDA 程序主要受 HBM 带宽限制。	显存	*
+T24	test	long	我们已经把每轮生成的上限从八千降到了两千，跑一阵还是会报错，请看一下每个进程到底占着多少显存，最好把峰值也记下来。	显存	*
+T25	dev	clean	重新写一个矩阵乘的算子吧。	算子	*
+T26	dev	latin	cUdA 的 kernel 里有几个 warp？	算子	*
+T27	test	clean	共享内存块怎么分配才能少冲突？	算子	*
+T28	test	oral	嗯，这两步能不能，能不能融合成一个算子？	算子	*
+T29	test	noisy	用库搭重写这个矩震乘，看看快多少。	算子	*
+T30	test	implied	让同一个线程束里的线程读连续地址，减少全局读写次数。	算子	*
+T31	test	mixed	训练的时候别动并行策略，先检查张量核有没有被用上。	算子	*
+T32	test	long	老李刚才讲的是整张表怎么分块，我想再往下看一层，具体到每个线程负责的那一小块，能不能通过调整访存顺序避免重复加载？	算子	*
+T33	dev	clean	我下午用 Nsight 做一遍性能分析。	性能分析	*
+T34	dev	oral	等等，那个性能瓶颈找着了没？	性能分析	*
+T35	test	clean	这轮基准测试要先预热五次。	性能分析	*
+T36	test	latin	记得把 Profiling 的结果和昨天的 benchMark 一起发过来。	性能分析	*
+T37	test	noisy	性能平颈在哪儿，咱们得跑个基准测式。	性能分析	*
+T38	test	implied	把每一步的耗时画成火焰图，按占比降序排。	性能分析	*
+T39	test	mixed	我知道推理延迟高，所以今天的任务就是定位性能瓶颈。	性能分析	*
+T40	test	long	先拿相同的输入连续跑三十遍，把最慢的那一次单独留出来，等机器空闲再做一次性能分析，看看是不是有别的进程占着资源。	性能分析	*
+T41	dev	clean	多卡的集合通信有时会卡死。	集合通信	*
+T42	dev	latin	nCcL 的 AllReduce 到底走哪条链路？	集合通信	*
+T43	test	clean	我们得换一套通信库来同步梯度。	集合通信	*
+T44	test	oral	就是，怎么说呢，跨节点同步时有一个进程不回来了。	集合通信	*
+T45	test	noisy	恩西西艾尔做梯度归约时总超时。	集合通信	*
+T46	test	implied	每个进程先把梯度相加，再把合计值广播给所有参与者。	集合通信	*
+T47	test	mixed	网卡是好的，出问题的是跨卡规约。	集合通信	*
+T48	test	long	我看见有个工作进程已经退出了，其他七个还在等它发消息，麻烦把各自进入集合通信的先后顺序记录下来，看看是不是少了一次调用。	集合通信	*
+T49	dev	clean	机房的交换机开始丢包了。	网络	*
+T50	dev	oral	嗯，这个网卡驱动你装了没有？	网络	*
+T51	test	clean	以太网上的拥塞控制要重新配。	网络	*
+T52	test	latin	检查一下 RoCE 和 rdma 的计数器。	网络	*
+T53	test	noisy	网咔发包不稳定，交唤机也有丢包。	网络	*
+T54	test	implied	机柜里的两条光纤拔掉一条，看看丢包率会不会变化。	网络	*
+T55	test	mixed	集群跑训练时掉线了，先检查交换机和网卡。	网络	*
+T56	test	long	对端机器一直收不到包，我问过机房，昨天夜里他们确实换过一根线，先从交换机查起，看看两个端口协商出来的速率是不是一样。	网络	*
+T57	dev	clean	我申请了超算中心的机时。	超算	*
+T58	dev	latin	这套 hPc 应用依赖 MPI。	超算	*
+T59	test	clean	科学计算要解上亿个网格点。	超算	*
+T60	test	oral	啊对，那个并行计算的作业现在有多少个进程？	超算	*
+T61	test	noisy	超蒜中心的机时快用完了。	超算	*
+T62	test	implied	气候模拟这次要用两万个核，先申请一笔机时。	超算	*
+T63	test	mixed	虽然集群已经建好了，我们更关心科学计算里的消息传递开销。	超算	*
+T64	test	long	这次流体模拟的网格比去年密了十六倍，耗时可能会超过一周，能不能向超算中心再借一批节点，下周之前把第一轮算完？	超算	*
+T65	dev	clean	预训练的数据还要再清洗一遍。	训练	*
+T66	dev	oral	这个模型，呃，先微调两轮试试。	训练	*
+T67	test	clean	下一版打算用张量并行和数据并行。	训练	*
+T68	test	latin	用 fsdp 保存优化器状态，再跟 Megatron 对一下。	训练	*
+T69	test	noisy	预训炼结束了，下一步是低秩微条。	训练	*
+T70	test	implied	学习率减半后损失曲线还在震荡，要不要多跑几个轮次？	训练	*
+T71	test	mixed	显存不够就先改训练时的并行策略。	训练	*
+T72	test	long	合作方昨晚把一批新标注的对话发给我了，我看过前面几百条，清理完重复内容以后，可以接着上周的检查点继续微调模型。	训练	*
+T73	dev	clean	这个推理引擎的吞吐量怎么样？	推理	*
+T74	dev	latin	vLlM 比 sglang 更早出第一个字吗？	推理	*
+T75	test	clean	并发翻倍后首字延迟太高。	推理	*
+T76	test	oral	哎，那个解码啊，一秒钟到底能吐多少个词？	推理	*
+T77	test	noisy	大模形的推里速度太慢，首子等了两秒。	推理	*
+T78	test	implied	请求进来后等了五秒才开始往外吐词。	推理	*
+T79	test	mixed	训练已经结束，接下来把模型部署到 vLLM。	推理	*
+T80	test	long	客户在网页上按下发送之后一直盯着空白的对话框，直到第四秒才看到第一个字，我们今天就专门看这个在线服务的首字延迟。	推理	*
+T81	dev	clean	把多头注意力换成分组查询。	注意力	*
+T82	dev	latin	试一下 flashattention 的因果掩码。	注意力	*
+T83	test	clean	长上下文的旋转位置编码怎么外推？	注意力	*
+T84	test	oral	这个，嗯，这个大模型能一次读完十万字吗？	注意力	*
+T85	test	noisy	自注毅力里的查询和键怎么相乘？	注意力	*
+T86	test	implied	每个词只允许看见左侧的词，右上三角全部遮住。	注意力	*
+T87	test	mixed	推理服务已经正常，接着看 Transformer 的注意力分数。	注意力	*
+T88	test	long	如果前面拼进去的是一本很厚的说明书，最后才问第一章提到的那个数字，模型还能找到吗，我想看看它在长上下文里的表现。	注意力	*
+T89	dev	clean	这批容器由谁负责调度？	集群	*
+T90	dev	oral	呃，运维那边能不能多加几个节点？	集群	*
+T91	test	clean	监控发现有三台机器失联了。	集群	*
+T92	test	latin	用 k8S 管理这批 Docker 镜像吧。	集群	*
+T93	test	noisy	容气编排的时候节点全掉了。	集群	*
+T94	test	implied	先把故障节点上的所有副本迁走，等恢复后再扩容。	集群	*
+T95	test	mixed	训练作业昨晚失败了，请排查集群的调度队列。	集群	*
+T96	test	long	业务高峰期有一组服务总是自动重启，我已经把异常时间段发到群里了，麻烦运维同学打开监控，查一下这些容器当时被分到了哪些节点。	集群	*
+N01	dev	everyday	你先帮我把门关上。	-	-
+N02	dev	everyday	下午三点开会，记得带杯子。	-	-
+N03	dev	everyday	今天天气还不错啊，出去走走？	-	-
+N04	dev	everyday	嗯，那个，就是，我再想一下。	-	-
+N05	test	everyday	今天买了两斤番茄、一袋大米，还有三颗鸡蛋。	-	-
+N06	test	everyday	这段话我重新说一下，麻烦你先不要发出去。	-	-
+N07	test	everyday	上周的报销单还没有签字。	-	-
+N08	test	everyday	下一站到了以后从左侧车门下车。	-	-
+N09	test	everyday	把这个文件发给小李，文件名别改。	-	-
+N10	test	everyday	这首歌的前奏有一点长，从第二段开始放。	-	-
+N11	test	everyday	这件事情说起来有点复杂，咱们找个时间坐下来，从最开始那次见面讲起，慢慢把中间发生的几件事都捋清楚。	-	-
+N12	test	everyday	……	-	-
+N13	dev	homonym	周末的足球训练改到星期天。	-	-
+N14	dev	homonym	我喜欢看推理小说。	-	-
+N15	dev	homonym	玻璃容器不能直接放在火上加热。	-	-
+N16	dev	homonym	他上课总是注意力不集中。	-	-
+N17	test	homonym	机场通知航班延迟起飞。	-	-
+N18	test	homonym	这家港口今年的货物吞吐量创新高。	-	-
+N19	test	homonym	拉一下窗帘，外面有监控摄像头。	-	-
+N20	test	homonym	下个月要调整公司的组织架构。	-	-
+N21	test	homonym	这里有个无损音乐专辑，你听一下音质。	-	-
+N22	test	homonym	钢琴的音准只需要微调一下。	-	-
+N23	test	homonym	那个瓶子摔了一跤居然完好无损。	-	-
+N24	test	homonym	帮我把这一段舞蹈重新编排一下。	-	-
+N25	test	homonym	我想换一张带芯片的银行卡。	-	-
+N26	test	homonym	我的跑步训练计划要加两组冲刺。	-	-
+N27	test	homonym	舞台的灯光调度需要配合彩排。	-	-
+N28	test	homonym	货架上的罐头有多头装和单头装两种。	-	-
+N29	test	homonym	车间主任说量化考核要从出勤率开始。	-	-
+N30	test	homonym	这次交通拥塞是前面施工引起的。	-	-
+N31	dev	boundary	这家餐馆的名字是 SHOPPER。	-	-
+N32	dev	boundary	新同事姓 WARPSON，别拼错了。	-	-
+N33	test	boundary	这个订单号是 A1009，不是上一张。	-	-
+N34	test	boundary	海报上写的是 DOCKERLAND。	-	-
+N35	test	boundary	她的昵称是 coco_h100_x。	-	-
+N36	test	boundary	歌单里有一首叫 inattention 的歌。	-	-
+N37	test	boundary	那辆车的车牌最后是 GB2000。	-	-
+N38	test	boundary	这份简历写的是 high_profile。	-	-
+N39	test	boundary	他的邮箱前缀叫 myCUDA2025。	-	-
+N40	test	boundary	对，仓库里的那箱货标着 XFP8。	-	-
+S1a	dev	switch	我们先讨论训练时的学习率。	训练	*
+S1b	dev	switch	训练和预训练的话题结束，换到线上推理。	推理	*
+S1c	dev	switch	工作到此为止，今晚谁来订餐？	-	-
+S2a	test	switch	刚才说新显卡的芯片换了。	显卡	*
+S2b	test	switch	那张显卡的芯片型号我知道了，现在还差显存容量。	显存	*
+S2c	test	switch	显存足够，接着看这个算子怎么写。	算子	*
+S3a	test	switch	刚才在查交换机和网卡的丢包。	网络	*
+S3b	test	switch	交换机和网卡都没问题，接下来排查 NCCL。	集合通信	*
+S3c	test	switch	规约成功了，回到集群调度的问题。	集群	*
+S4a	test	switch	今天讲多头注意力。	注意力	*
+S4b	test	switch	多头注意力这一节结束了，下面开始讲量化。	量化	*
+S4c	test	switch	现在来跑一组基准测试。	性能分析	*
+S5a	test	switch	超算平台的科学计算任务已经完成。	超算	*
+S5b	test	switch	超算平台的科学计算任务说完了，现在讲模型部署。	推理	*
+S5c	test	switch	好了，休息十分钟，回来再聊。	-	-
+S6a	test	switch	下午核对一下容器编排。	集群	*
+S6b	test	switch	我刚才说错了，不是容器编排，是模型预训练。	训练	*
+S6c	test	switch	先说学习率，等会再聊显卡。	训练	*
+S7a	test	switch	现在有几个推理请求在排队？	推理	*
+S7b	test	switch	这里说的推理其实是侦探小说里的破案过程。	-	-
+S7c	test	switch	先读最开头的两页吧。	-	-
+S8a	test	switch	我刚读了一个机器学习的例子。	-	machine learning
+S8b	test	switch	机器学习先放一放，来看文件系统。	-	file system
+S8c	test	switch	下一章节介绍目录结构。	-	directory structure
+H01	dev	term	打开那个文本编辑器，先别保存。	-	text editor
+H02	dev	term	我先看一下源代码。	-	source code
+H03	dev	term	这门课叫软件工程。	-	software engineering
+H04	dev	term	把错误代码复制出来。	-	error code
+H05	dev	term	你会用正则表达式匹配邮箱吗？	-	regular expression
+H06	dev	term	客户要重新做用户界面。	-	user interface
+H07	dev	term	换了路由器，家里的网络就恢复了。	网络	router
+H08	dev	term	请推导矩阵乘法的公式。	算子	matrix multiplication
+H09	test	term	这个操作系统支持中文吗？	-	operating system
+H10	test	term	推理时如何管理虚拟内存？	推理	virtual memory
+H11	test	term	给这个函数补一组单元测试。	-	unit testing
+H12	test	term	这个接口需要向后兼容。	-	backward compatibility
+H13	test	term	图像分类是计算机视觉的经典任务。	-	computer vision
+H14	test	term	我对自然语言处理比较感兴趣。	-	natural language processing
+H15	test	term	先用动态规划求最优解。	-	dynamic programming
+H16	test	term	给我讲一下常用的数据结构。	-	data structure
+H17	test	term	你那个，呃，命令行参数少了一个。	-	command-line argument
+H18	test	term	这次改动和异常处理有关。	-	exception handling
+H19	test	term	把可执行文件发到测试机上。	-	executable file
+H20	test	term	这个目录占了多少磁盘空间？	-	disk space
+H21	test	term	你说的这个地址空间有多大？	-	address space
+H22	test	term	把二进制文件读到程序里。	-	binary file
+H23	test	term	用递归函数实现一下求和。	-	recursive function
+H24	test	term	这节课讲计算机网络。	网络	computer network
+H25	test	term	我们只对比两种加密算法。	-	encryption algorithm
+H26	test	term	权限策略里有一项叫访问控制。	-	access control
+H27	test	term	数据怎么同步是分布式系统的核心问题。	-	distributed system
+H28	test	term	这块芯片里有几个微处理器？	显卡	microprocessor
+H29	test	term	两次试验的概率分布差很多。	-	probability distribution
+H30	test	term	这次信号处理的结果能不能画成图？	-	signal processing
+H31	test	term	按照这张表设计集成电路。	-	integrated circuit
+H32	test	term	实习生问我什么是人工智能。	-	artificial intelligence
+M01	dev	rank	先检查文件格式，再改目录结构。	-	directory structure|file format
+M02	dev	rank	从源代码开始，最后得到可执行文件。	-	executable file|source code
+M03	dev	rank	这是文本文件还是二进制文件？	-	binary file|text file
+M04	dev	rank	这学期两门课是计算机科学和软件工程。	-	software engineering|computer science
+M05	test	rank	操作系统里重点讲文件系统和虚拟内存。	-	virtual memory|file system|operating system
+M06	test	rank	你拿文本编辑器打开源代码，再找一下递归函数。	-	recursive function|source code|text editor
+M07	test	rank	数据结构和动态规划都要考，尤其是数据结构。	-	data structure|dynamic programming
+M08	test	rank	比起用户界面，这次我更关心响应时间。	-	response time|user interface
+M09	test	rank	比起响应时间，这次我更关心用户界面。	-	user interface|response time
+M10	test	rank	这份文本文件里的正则表达式是从源代码中提取的。	-	regular expression|source code|text file
+M11	test	rank	文件管理是次要问题，优先解决访问控制，虽然群里一直在说文件管理。	-	access control|file management
+M12	test	rank	这一页写的是人工智能，具体分支包括计算机视觉和自然语言处理。	-	natural language processing|computer vision|artificial intelligence
+M13	test	rank	请按顺序把操作系统、文件系统、虚拟内存、地址空间、磁盘空间、目录结构、用户界面、文件格式、命令行参数、错误代码列进术语表。	-	error code|command-line argument|file format|user interface|directory structure|disk space|address space|virtual memory|file system|operating system
+M14	test	rank	我再说一遍，软件工程，软件工程，还有计算机科学。	-	computer science|software engineering
+M15	test	rank	讲动态规划的时候顺带提了一下递归函数，回头我们还是以动态规划为主。	-	dynamic programming|recursive function
+M16	test	rank	数据传输中断以后，文件传输只能从头再来。	-	file transfer|data transmission
+V01	dev	variants	请检查一下操作 系统的版本。	-	operating system
+V02	dev	variants	这个人公智能的课程好学吗？	-	artificial intelligence
+V03	test	variants	把虚拟内寸的上限设为八个 G。	-	virtual memory
+V04	test	variants	请用正则，呃，表达式来处理空格。	-	regular expression
+V05	test	variants	这个机气学习的课程我听不懂。	-	machine learning
+V06	test	variants	目录结够怎么改才方便？	-	directory structure
+V07	test	variants	我们来看文件，文件系统的权限。	-	file system
+V08	test	variants	把源 代 码发我一下。	-	source code
+V09	test	variants	再讲一下「数据结构」吧。	-	data structure
+V10	test	variants	在Windows操作系统下也能跑吗？	-	operating system
+V11	test	variants	Python源代码保存好了。	-	source code
+V12	test	variants	请把文件格式改成JSON。	-	file format
+G01	dev	coverage	我要学一下数据库的基本原理。	-	database
+G02	dev	coverage	你这个编译器是哪个版本？	-	compiler
+G03	test	coverage	这次主要研究语音识别。	-	speech recognition
+G04	test	coverage	客户还想加一个语音合成功能。	-	speech synthesis
+G05	test	coverage	深度学习这门课什么时候开？	-	deep learning
+G06	test	coverage	这个函数里面用到了哈希表。	-	hash table
+G07	test	coverage	我们最近在做版本控制。	-	version control
+G08	test	coverage	让系统管理员帮你重置一下密码。	-	system administrator
+G09	test	coverage	设备的物理地址是多少？	-	physical address
+G10	test	coverage	把日志里的时间复杂度写成大写的 O。	-	time complexity
+G11	test	coverage	在网卡前面加一道防火墙。	网络	firewall
+G12	test	coverage	这门数学课是线性代数。	-	linear algebra

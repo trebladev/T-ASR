@@ -3,6 +3,7 @@
 #include "text/vocabulary.h"
 #include "text/digits.h"
 #include <utility>
+#include <cstdlib>
 
 namespace tasr {
 struct Recognizer::Impl {
@@ -10,6 +11,8 @@ struct Recognizer::Impl {
     VocabularyPaths paths;
     VocabularyStore vocabulary;
     Incremental stream;
+    PreviewBuckets buckets{"0"};
+    ChunkObserver* observer{};
 
     Impl(Engine& model, VocabularyPaths files) : engine(model), paths(std::move(files)) {}
 
@@ -19,9 +22,21 @@ struct Recognizer::Impl {
     }
 };
 
-Recognizer::Recognizer(Engine& engine, VocabularyPaths paths)
+Recognizer::Recognizer(Engine& engine, VocabularyPaths paths, ChunkObserver* observer)
     : impl_(std::make_unique<Impl>(engine, std::move(paths))) {
+    impl_->observer=observer;
     begin();
+#ifdef _MSC_VER
+    char count[8]{};
+    size_t length=0;
+    if (getenv_s(&length,count,sizeof count,"TASR_PREVIEW_BUCKETS"))
+        throw std::invalid_argument("Invalid TASR_PREVIEW_BUCKETS");
+    impl_->buckets=PreviewBuckets(count);
+#else
+    if (auto count=std::getenv("TASR_PREVIEW_BUCKETS")) impl_->buckets=PreviewBuckets(count);
+#endif
+    const auto prompt=impl_->vocabulary->prompt({});
+    impl_->buckets.warm([&](const Samples& silence){engine.decode(silence,prompt);},observer);
 }
 
 Recognizer::~Recognizer() = default;
@@ -32,10 +47,11 @@ void Recognizer::begin() {
     impl_->stream = Incremental{};
 }
 
-std::string Recognizer::process(const Samples& pcm, bool final) {
+std::string Recognizer::process(const Samples& pcm, bool final, VocabularyMatch* nextMatch) {
     auto result = impl_->stream.process(pcm, final, [this](const Samples& audio, const std::string& hint) {
         return impl_->decode(audio, hint);
-    });
+    },impl_->buckets,impl_->observer);
+    if (nextMatch) impl_->vocabulary->prompt(impl_->stream.nextHint(),&nextMatch->topic,&nextMatch->hint);
     return impl_->vocabulary->replace(result);
 }
 

@@ -1,10 +1,12 @@
 @echo off
 setlocal
+where cmake >nul 2>&1 || set "PATH=%ProgramFiles%\Microsoft Visual Studio\2022\Community\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin;%PATH%"
 cd /d "%~dp0"
 set "dir=build\windows"
 set "target=tasr"
 set "app=ON"
 if /i "%~1"=="ui" set "target=tasr_ui"
+if /i "%~1"=="polish" set "target=tasr_polish"
 if /i "%~1"=="speech-test" set "target=tasr_speech"
 if /i "%~1"=="test" (
   set "dir=build\tests"

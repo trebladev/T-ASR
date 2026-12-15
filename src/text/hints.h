@@ -35,7 +35,8 @@ public:
         });
     }
 
-    void append(const std::string& preview,std::string& prompt) const {
+    void append(const std::string& preview,std::string& prompt,std::string* topHint=nullptr) const {
+        if (topHint) topHint->clear();
         if (entries.empty() || preview.empty()) return;
         auto text=Terms::folded(preview);
         size_t count=0;
@@ -55,6 +56,7 @@ public:
                     if ((", "+prompt+", ").find(", "+it->hint+", ")!=std::string::npos) continue;
                     if (!prompt.empty()) prompt+=", ";
                     prompt+=it->hint;
+                    if (!count && topHint) *topHint=it->hint;
                     if (++count==limit) return;
                 }
             }

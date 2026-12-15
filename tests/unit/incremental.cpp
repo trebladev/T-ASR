@@ -4,6 +4,17 @@
 #include "text/vocabulary.h"
 #include <cassert>
 
+struct Recorder : tasr::ChunkObserver {
+    tasr::ChunkStage stage{};
+    size_t raw{},length{},finished{},reused{};
+    void configure(size_t step,size_t sizes) override {assert(step==16000 && sizes==8);}
+    void start(tasr::ChunkStage next,size_t n,size_t padded) override {
+        stage=next; raw=n; length=padded;
+    }
+    void finish() override {++finished;}
+    void reuse() override {++reused;}
+};
+
 int main() {
     using Audio=std::vector<float>;
     Audio audio(16000,0.03f);
@@ -13,6 +24,30 @@ int main() {
         lengths.push_back(part.size());
         return std::string(part.back()>0.04f?"第二句":"第一句");
     };
+    {
+        tasr::PreviewBuckets buckets("8");
+        int calls=0;
+        Recorder log;
+        buckets.warm([&](const Audio& a){assert(a.size()==(calls/3+1)*16000u); ++calls;},&log);
+        assert(log.finished==8 && log.stage==tasr::ChunkStage::Warmup);
+        assert(calls==24 && buckets.paddedSize(16000)==16000);
+        assert(buckets.paddedSize(128001)==128001);
+        Audio sample(17000,0.03f);
+        Incremental trial;
+        trial.process(sample,false,decode,buckets,&log);
+        assert(log.stage==tasr::ChunkStage::Preview && log.raw==17000 && log.length==32000);
+        assert(lengths.back()==32000);
+        trial.process(sample,true,decode,buckets,&log);
+        assert(log.stage==tasr::ChunkStage::Final && log.raw==log.length);
+        assert(lengths.back()==17000);
+        sample.resize(33000,0);
+        trial.process(sample,false,decode,buckets,&log);
+        assert(log.stage==tasr::ChunkStage::Segment && log.raw==log.length);
+        trial.process(sample,true,decode,buckets,&log);
+        assert(log.finished==11 && log.reused==1);
+        assert(lengths.back()==22080); // Last voiced 20 ms frame ends at 17280, plus 300 ms.
+        lengths.clear();
+    }
     assert(stream.process(audio,false,decode)=="第一句");
     audio.resize(24000,0); // 500 ms: still one uncommitted utterance
     assert(stream.process(audio,false,decode)=="第一句");

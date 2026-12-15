@@ -8,12 +8,26 @@
 #include "app/time.h"
 #include "audio/microphone.h"
 #include "windows/overlay.h"
+#include "windows/instance.h"
 #include "windows/text_input.h"
+#include "../../polish.h"
 
 using tasr::Samples;
-using Session = DictationSession<tasr::Recognizer>;
 
 namespace {
+struct DesktopRecognizer {
+    tasr::Recognizer& model;
+    bool live;
+    polish::Cleaner cleaner;
+    void begin() { model.begin(); }
+    struct Result { std::string text; tasr::VocabularyMatch match; };
+    Result process(const Samples& audio, bool final) {
+        Result result;
+        result.text=model.process(audio,final,final?nullptr:&result.match);
+        if (live && final) result.text=cleaner.run(result.text);
+        return result;
+    }
+};
 constexpr UINT DOWN=WM_APP+1, UP=WM_APP+2, CANCEL=WM_APP+3, TRAY=WM_APP+4;
 struct Desktop {
     // The low-level hook and window procedure run on the installing UI thread.
@@ -23,10 +37,11 @@ struct Desktop {
     NOTIFYICONDATAW tray{};
     enum class State { Idle, Recording, Working, Notice };
     State state=State::Idle;
-    Session session;
+    DesktopRecognizer recognizer;
+    DictationSession<DesktopRecognizer> session;
     Microphone mic;
     Samples demoAudio;
-    std::wstring preview;
+    std::wstring preview,topic,hint;
     Clock::time_point pressed,released;
     TextInput input;
     bool held=false;
@@ -34,7 +49,7 @@ struct Desktop {
     int levels[24]{};
 
     Desktop(tasr::Recognizer& model, Samples audio)
-        : session(model), demoAudio(std::move(audio)) { active = this; }
+        : recognizer{model,audio.empty(),{}}, session(recognizer), demoAudio(std::move(audio)) { active = this; }
     ~Desktop() {
         if (hook) UnhookWindowsHookEx(hook);
         if (tray.hWnd) Shell_NotifyIconW(NIM_DELETE, &tray);
@@ -64,6 +79,8 @@ LRESULT CALLBACK windowProc(HWND w, UINT m, WPARAM wp, LPARAM lp) {
 void Desktop::show(State next,const wchar_t* message) {
     if (next!=State::Recording && next!=State::Working) {
         preview.clear();
+        topic.clear();
+        hint.clear();
     }
     state=next;
     label=message;
@@ -77,7 +94,11 @@ void Desktop::updatePreview() {
     const auto& source=demoAudio.empty()?mic.captured():demoAudio;
     size_t end=demoAudio.empty()?source.size():std::min(source.size(),size_t(elapsed(pressed)*tasr::sampleRate/1000));
     auto text=session.update(source,end,!demoAudio.empty() && end==source.size());
-    if (text) preview=wide(*text);
+    if (text) {
+        preview=wide(text->text);
+        topic=wide(text->match.topic);
+        hint=wide(text->match.hint);
+    }
 }
 void Desktop::cancel() {
     if (state==State::Recording) mic.stop();
@@ -109,8 +130,8 @@ void Desktop::tick() {
         auto result=session.poll();
         if (!result) return;
         if (session.canceled()) return show(State::Idle,L"");
-        if (result->empty()) return show(State::Notice,L"未识别到语音");
-        if (!input.typeText(*result)) return show(State::Notice,L"输入受阻，请检查焦点");
+        if (result->text.empty()) return show(State::Notice,L"未识别到语音");
+        if (!input.typeText(result->text)) return show(State::Notice,L"输入受阻，请检查焦点");
         printf("Release to SendInput: %.1f ms\n",elapsed(released));
         show(State::Idle,L"");
     }
@@ -137,7 +158,7 @@ LRESULT Desktop::onKey(int code,WPARAM event,LPARAM data) {
 void Desktop::renderPanel() {
     overlay::render(panel, {1.f, state==State::Notice, state==State::Working,
         state==State::Notice ? label : preview,
-        state==State::Recording ? int(elapsed(pressed)/1000) : 0, levels});
+        state==State::Recording ? int(elapsed(pressed)/1000) : 0, levels,topic,hint});
 }
 
 LRESULT Desktop::onMessage(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
@@ -246,10 +267,10 @@ int Desktop::run(tasr::Recognizer& model,bool test) {
     WNDCLASSW wc{};
     wc.hInstance=instance;
     wc.lpfnWndProc=windowProc;
-    wc.lpszClassName=L"TASR.Panel";
+    wc.lpszClassName=single_instance::panelClass;
     if (!RegisterClassW(&wc)) throw std::runtime_error("Window registration failed");
     panel=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE|WS_EX_TOPMOST|WS_EX_TRANSPARENT|WS_EX_LAYERED,
-        wc.lpszClassName,L"T-ASR",WS_POPUP,0,0,1,1,nullptr,nullptr,instance,nullptr);
+        wc.lpszClassName,test?L"T-ASR Test":single_instance::panelTitle,WS_POPUP,0,0,1,1,nullptr,nullptr,instance,nullptr);
     if (!panel) throw std::runtime_error("Overlay failed");
     tray.cbSize=sizeof tray;
     tray.hWnd=panel;
@@ -263,6 +284,7 @@ int Desktop::run(tasr::Recognizer& model,bool test) {
         DestroyWindow(panel);
         return ok?0:1;
     }
+    if (recognizer.live) recognizer.cleaner.warm();
     hook=SetWindowsHookExW(WH_KEYBOARD_LL,keyboard,instance,0);
     if (!hook) throw std::runtime_error("Right Ctrl hook failed");
     if (!Shell_NotifyIconW(NIM_ADD,&tray)) throw std::runtime_error("Tray unavailable");

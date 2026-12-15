@@ -21,8 +21,10 @@ struct Frame {
     std::wstring text;
     int seconds;
     const int* levels;
+    std::wstring topic,hint;
+    bool hasTags() const { return !notice && (!topic.empty() || !hint.empty()); }
     int width() const {return int((notice?332:398)*scale+.5f);}
-    int height() const {return int(80*scale+.5f);}
+    int height() const {return int((hasTags()?112:80)*scale+.5f);}
     void draw(Bitmap& bitmap) const {
         Graphics g(&bitmap);
         g.Clear(Color(0,0,0,0));
@@ -41,6 +43,7 @@ struct Frame {
             SolidBrush b(color);
             g.FillPath(&b,&p);
         };
+        if (hasTags()) g.TranslateTransform(0,32);
         const float w=notice?300.f:366.f,h=48.f,r=24.f;
         for(int i=13;i>0;--i) {
             float v=float(i);
@@ -88,6 +91,26 @@ struct Frame {
         wchar_t time[16];
         swprintf_s(time,L"%02d:%02d",seconds/60,seconds%60);
         write(working?(text.empty()?L"":L"识别中"):time,318,40,50,13,muted,true);
+        if (hasTags()) {
+            Font font(L"Microsoft YaHei UI",13,FontStyleRegular,UnitPixel);
+            StringFormat fmt(StringFormat::GenericTypographic());
+            fmt.SetFormatFlags(StringFormatFlagsNoWrap);
+            fmt.SetTrimming(StringTrimmingEllipsisCharacter);
+            fmt.SetLineAlignment(StringAlignmentCenter);
+            auto tag=[&](const std::wstring& value,const wchar_t* prefix,float x,float available,Color accent) {
+                if (value.empty()) return x;
+                RectF bounds;
+                g.MeasureString(value.c_str(),-1,&font,PointF(),&fmt,&bounds);
+                float width=std::min(available,52.f+bounds.Width);
+                round(Color(205,21,32,39),x,-18,width,26,13);
+                SolidBrush tint(accent),white(Color(255,255,255));
+                g.DrawString(prefix,-1,&font,RectF(x+12,-18,22,26),&fmt,&tint);
+                g.DrawString(value.c_str(),-1,&font,RectF(x+36,-18,width-46,26),&fmt,&white);
+                return x+width+6;
+            };
+            float x=tag(topic,L"L2",26,hint.empty()?346.f:144.f,Color(116,246,185));
+            tag(hint,L"L3",x,372-x,Color(144,205,255));
+        }
     }
 };
 }

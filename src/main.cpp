@@ -4,7 +4,9 @@
 #include <algorithm>
 #include "audio/pcm.h"
 #include "app/desktop.h"
+#include "app/chunk_monitor.h"
 #include "app/time.h"
+#include "windows/instance.h"
 #include <cstdio>
 #include <stdexcept>
 using tasr::Samples;
@@ -24,15 +26,16 @@ int wmain(int argc, wchar_t** argv) try {
     bool test = argc==2 && !wcscmp(argv[1],L"--self-test");
     bool demo = argc==2 && !wcscmp(argv[1],L"--demo");
     if (argc != 1 && !bench && !test && !demo) throw std::runtime_error("Usage: T-ASR [--bench mono16k.s16le [runs] | --self-test | --demo]");
-    HANDLE lock = nullptr;
-    if (!bench) {
-        lock = CreateMutexW(nullptr,FALSE,L"Local\\T-ASR-Demo");
-        if (!lock || GetLastError()==ERROR_ALREADY_EXISTS) throw std::runtime_error("T-ASR already running");
-    }
+    if (!fs::exists(model)) throw std::runtime_error("Model path missing. Set TASR_MODEL.");
+    single_instance::Handle lock(nullptr,CloseHandle);
+    if (!bench) lock=single_instance::acquire(!test);
     printf("T-ASR | Loading %s\n",model.u8string().c_str());
     auto start = Clock::now();
     tasr::Engine engine(model);
-    tasr::Recognizer recognizer(engine);
+    wchar_t trace[8]{};
+    GetEnvironmentVariableW(L"TASR_GRAPH_TRACE",trace,8);
+    ChunkMonitor monitor(!bench && engine.usesCuda() && trace[0]!=L'0');
+    tasr::Recognizer recognizer(engine,{},bench?nullptr:&monitor);
     printf("Ready in %.0f ms\n",elapsed(start));
     if (!bench) return desktop(recognizer,test,(demo||test)?tasr::readPcm("test.pcm"):Samples{});
     Samples pcm=tasr::readPcm(argv[2]);

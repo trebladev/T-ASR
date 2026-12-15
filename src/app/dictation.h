@@ -12,7 +12,8 @@
 template<class Recognizer>
 class DictationSession {
     Recognizer& recognizer;
-    std::future<std::string> pending;
+    using Result = decltype(recognizer.process(std::declval<const tasr::Samples&>(),false));
+    std::future<Result> pending;
     size_t lastFrame = 0;
     bool discard = false;
 
@@ -44,8 +45,8 @@ public:
     void cancel() { discard = true; }
     bool canceled() const { return discard; }
 
-    std::optional<std::string> update(const tasr::Samples& source, size_t end, bool demoEnd) {
-        std::optional<std::string> text;
+    std::optional<Result> update(const tasr::Samples& source, size_t end, bool demoEnd) {
+        std::optional<Result> text;
         if (pending.valid()) {
             if (!ready()) return {};
             try {
@@ -63,7 +64,7 @@ public:
     }
 
     void finish(tasr::Samples audio) { submit(std::move(audio), true); }
-    std::optional<std::string> poll() {
+    std::optional<Result> poll() {
         if (!pending.valid() || !ready()) return {};
         return pending.get();
     }

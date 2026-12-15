@@ -11,6 +11,7 @@ public:
     explicit Engine(const std::filesystem::path& model,
                     const std::filesystem::path& vendor = "vendor");
     ~Engine();
+    bool usesCuda() const;
     std::string decode(const Samples& pcm, const std::string& prompt = {});
 private:
     struct Impl;

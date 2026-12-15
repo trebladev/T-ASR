@@ -4,6 +4,7 @@
 #include <cctype>
 #include <string>
 #include <tasr/audio.h>
+#include "preview_buckets.h"
 
 // 16 kHz mono. Each snapshot extends the previous one. Only one worker
 // touches a recording at a time, including the final pass after release.
@@ -38,11 +39,16 @@ class Incremental {
         return a+b;
     }
 public:
+    const std::string& nextHint() const { return hint; }
     template<class Decode>
-    std::string process(const Audio& pcm,bool final,Decode decode) {
+    std::string process(const Audio& pcm,bool final,Decode decode,
+                        tasr::PreviewBuckets buckets=tasr::PreviewBuckets("0"),
+                        tasr::ChunkObserver* observer=nullptr) {
         scan(pcm);
         if (cut>start) {
+            if (observer) observer->start(tasr::ChunkStage::Segment,cut-start,cut-start);
             auto segment=decode(Audio(pcm.begin()+start,pcm.begin()+cut),hint);
+            if (observer) observer->finish();
             if (!segment.empty()) {
                 confirmed=join(confirmed,segment);
                 hint=segment;
@@ -51,13 +57,22 @@ public:
         }
         if (start && voicedEnd<=start) {
             if (!final || std::none_of(pcm.begin()+scanned,pcm.end(),
-                    [](float x){return std::abs(x)>0.001f;})) return confirmed;
+                    [](float x){return std::abs(x)>0.001f;})) {
+                if (final && observer) observer->reuse();
+                return confirmed;
+            }
         }
         if (!final && (!voicedEnd || scanned-voicedEnd>=hangover)) return confirmed;
         // Keep the full uncommitted tail for final decoding, including quiet
         // utterances that never crossed the preview threshold.
-        size_t first=final ? start : std::max(start,pcm.size()>8 * tasr::sampleRate?pcm.size()-8 * tasr::sampleRate:0);
-        auto tail=decode(Audio(pcm.begin()+first,pcm.end()),hint);
+        constexpr size_t window=tasr::PreviewBuckets::window;
+        size_t first=final ? start : std::max(start,pcm.size()>window?pcm.size()-window:0);
+        Audio preview(pcm.begin()+first,pcm.end());
+        if (!final) preview.resize(buckets.paddedSize(preview.size()));
+        if (observer) observer->start(final?tasr::ChunkStage::Final:tasr::ChunkStage::Preview,
+                                      pcm.size()-first,preview.size());
+        auto tail=decode(preview,hint);
+        if (observer) observer->finish();
         if (!tail.empty()) hint=tail;
         return join(confirmed,tail);
     }

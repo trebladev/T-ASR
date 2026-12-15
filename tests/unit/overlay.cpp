@@ -1,6 +1,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include "windows/overlay.h"
+#include "text/vocabulary.h"
 #pragma comment(lib,"ole32.lib")
 int main(){
     overlay::Runtime runtime;
@@ -11,6 +12,17 @@ int main(){
         overlay::Frame f{i==0?1.f:i==1?2.f:1.5f,i==3,i==4,
             i==0?L"今天下午三点，我们在会议室讨论一下本地语音识别的测试结果。":
             i==2?L"":i==3?L"按住右 Ctrl 说话":L"明天下午三点，我们在会议室见。",12,levels};
+        if (i==1) {
+            VocabularyStore store;
+            store.reload();
+            std::string topic,hint;
+            const std::string text="推理时如何管理虚拟内存";
+            store->prompt(text,&topic,&hint);
+            f.text=tasr::utf::widen(text);
+            f.topic=tasr::utf::widen(topic);
+            f.hint=tasr::utf::widen(hint);
+        }
+        if (i==4) f.hint=L"extremely long technical phrase for testing ellipsis";
         Gdiplus::Bitmap img(f.width(),f.height(),PixelFormat32bppPARGB);
         f.draw(img);
         if(img.Save((L"out/panel"+std::to_wstring(i)+L".png").c_str(),&png)!=Gdiplus::Ok) return 1;

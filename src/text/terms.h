@@ -39,7 +39,8 @@ public:
         load(path,false);
         load(extra,true);
     }
-    std::string prompt(const std::string& preview) const {
+    std::string prompt(const std::string& preview,std::string* topicName=nullptr) const {
+        if (topicName) topicName->clear();
         if (preview.empty()) return context;
         const auto text=folded(preview);
         const Topic* selected=nullptr;
@@ -57,6 +58,7 @@ public:
             if (score>best) { best=score; selected=&topic; }
         }
         std::string result=context;
+        if (selected && topicName && !selected->hints.empty()) *topicName=selected->cues.front();
         if (selected) for (const auto& hint:selected->hints) {
             if (!result.empty()) result+=", ";
             result+=hint;

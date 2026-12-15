@@ -18,6 +18,12 @@ int main(int argc,char** argv) {
     auto reload=[&]{ store.reload(base,extra,regex,hints); };
     reload();
     auto snapshot=*store;
+    std::string topic,hint;
+    auto prompt=store->prompt("通信 核显 hopper",&topic,&hint);
+    assert(topic=="通信" && hint=="WGMMA");
+    assert(prompt==store->prompt("通信 核显 hopper"));
+    store->prompt("今天见面",&topic,&hint);
+    assert(topic.empty() && hint.empty());
     assert(store->terms->normalize("abc，a b c d e f，xabc，酷达")=="短，长，xabc，CUDA");
     assert(store->prompt("核显 hopper").find("WGMMA, TMA, Arc")!=std::string::npos);
     assert(store->prompt("SHOPPER").find("WGMMA")==std::string::npos);
