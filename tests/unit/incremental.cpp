@@ -60,6 +60,16 @@ int main() {
     audio.insert(audio.end(),16000,0.06f);
     assert(stream.process(audio,true,decode)=="第一句第二句");
     assert(lengths.back()==audio.size()-20800);
+    Incremental paired;
+    Audio paused(16000,0.03f);
+    paused.resize(32000,0);
+    auto normalize=[](const Audio& part,const std::string&) {
+        return part.back()>0.04f ? Incremental::Decoded{"8","八"} : Incremental::Decoded{"CUDA","酷达"};
+    };
+    assert(paired.process(paused,false,normalize)=="CUDA");
+    assert(paired.process(paused,true,normalize)=="CUDA" && paired.rawText()=="酷达");
+    paused.insert(paused.end(),16000,0.06f);
+    assert(paired.process(paused,true,normalize)=="CUDA 8" && paired.rawText()=="酷达八");
     Incremental fresh;
     Audio quiet(16000,0.0006f);
     assert(fresh.process(quiet,false,decode).empty());

@@ -16,9 +16,11 @@ struct Recognizer::Impl {
 
     Impl(Engine& model, VocabularyPaths files) : engine(model), paths(std::move(files)) {}
 
-    std::string decode(const Samples& pcm, const std::string& hint) {
+    Incremental::Decoded decode(const Samples& pcm, const std::string& hint) {
         auto raw = engine.decode(pcm, vocabulary->prompt(hint));
-        return dictation::formatDigits(vocabulary->terms->normalize(raw));
+        // Finish reading the transcript before transferring it to history.
+        auto normalized = dictation::formatDigits(vocabulary->terms->normalize(raw));
+        return {std::move(normalized), std::move(raw)};
     }
 };
 
@@ -55,7 +57,9 @@ std::string Recognizer::process(const Samples& pcm, bool final, VocabularyMatch*
     return impl_->vocabulary->replace(result);
 }
 
+const std::string& Recognizer::rawText() const { return impl_->stream.rawText(); }
+
 std::string Recognizer::run(const Samples& pcm) {
-    return impl_->vocabulary->replace(impl_->decode(pcm, {}));
+    return impl_->vocabulary->replace(impl_->decode(pcm, {}).text);
 }
 }

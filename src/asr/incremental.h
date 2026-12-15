@@ -13,7 +13,7 @@ class Incremental {
     static constexpr size_t frame=320, hangover=30*frame;
     size_t scanned=0, start=0, voicedEnd=0, cut=0, voicedFrames=0;
     double noise=0.0003;
-    std::string confirmed, hint;
+    std::string confirmed, hint, confirmedRaw, raw;
     void scan(const Audio& pcm) {
         while (scanned+frame<=pcm.size()) {
             double energy=0;
@@ -39,6 +39,13 @@ class Incremental {
         return a+b;
     }
 public:
+    struct Decoded {
+        std::string text, raw;
+        Decoded(const std::string& value) : text(value), raw(value) {}
+        Decoded(std::string normalized, std::string original)
+            : text(std::move(normalized)), raw(std::move(original)) {}
+    };
+    const std::string& rawText() const { return raw; }
     const std::string& nextHint() const { return hint; }
     template<class Decode>
     std::string process(const Audio& pcm,bool final,Decode decode,
@@ -47,14 +54,16 @@ public:
         scan(pcm);
         if (cut>start) {
             if (observer) observer->start(tasr::ChunkStage::Segment,cut-start,cut-start);
-            auto segment=decode(Audio(pcm.begin()+start,pcm.begin()+cut),hint);
+            Decoded segment=decode(Audio(pcm.begin()+start,pcm.begin()+cut),hint);
             if (observer) observer->finish();
-            if (!segment.empty()) {
-                confirmed=join(confirmed,segment);
-                hint=segment;
+            if (!segment.text.empty()) {
+                confirmed=join(confirmed,segment.text);
+                confirmedRaw=join(confirmedRaw,segment.raw);
+                hint=segment.text;
                 start=cut;
             }
         }
+        raw=confirmedRaw;
         if (start && voicedEnd<=start) {
             if (!final || std::none_of(pcm.begin()+scanned,pcm.end(),
                     [](float x){return std::abs(x)>0.001f;})) {
@@ -71,9 +80,10 @@ public:
         if (!final) preview.resize(buckets.paddedSize(preview.size()));
         if (observer) observer->start(final?tasr::ChunkStage::Final:tasr::ChunkStage::Preview,
                                       pcm.size()-first,preview.size());
-        auto tail=decode(preview,hint);
+        Decoded tail=decode(preview,hint);
         if (observer) observer->finish();
-        if (!tail.empty()) hint=tail;
-        return join(confirmed,tail);
+        raw=join(confirmedRaw,tail.raw);
+        if (!tail.text.empty()) hint=tail.text;
+        return join(confirmed,tail.text);
     }
 };

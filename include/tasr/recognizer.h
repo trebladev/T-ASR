@@ -30,6 +30,8 @@ public:
     void begin();
     // Pass the full, growing recording on each update.
     std::string process(const Samples& pcm, bool final, VocabularyMatch* nextMatch=nullptr);
+    // Last process() transcript before normalization, valid until begin/process.
+    const std::string& rawText() const;
     // Independent whole-file transcription using the current vocabulary.
     std::string run(const Samples& pcm);
 private:

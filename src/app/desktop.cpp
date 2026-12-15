@@ -5,6 +5,7 @@
 #include <algorithm>
 #include "app/desktop.h"
 #include "app/dictation.h"
+#include "app/history.h"
 #include "app/time.h"
 #include "audio/microphone.h"
 #include "windows/overlay.h"
@@ -20,15 +21,19 @@ struct DesktopRecognizer {
     bool live;
     polish::Cleaner cleaner;
     void begin() { model.begin(); }
-    struct Result { std::string text; tasr::VocabularyMatch match; };
+    struct Result { std::string text,raw,normalized; tasr::VocabularyMatch match; };
     Result process(const Samples& audio, bool final) {
         Result result;
         result.text=model.process(audio,final,final?nullptr:&result.match);
-        if (live && final) result.text=cleaner.run(result.text);
+        if (live && final) {
+            result.raw=model.rawText();
+            result.normalized=result.text;
+            result.text=cleaner.run(result.text);
+        }
         return result;
     }
 };
-constexpr UINT DOWN=WM_APP+1, UP=WM_APP+2, CANCEL=WM_APP+3, TRAY=WM_APP+4;
+constexpr UINT DOWN=WM_APP+1, UP=WM_APP+2, CANCEL=WM_APP+3, TRAY=WM_APP+4, SAVE_FAILED=WM_APP+5;
 struct Desktop {
     // The low-level hook and window procedure run on the installing UI thread.
     static inline thread_local Desktop* active = nullptr;
@@ -41,6 +46,10 @@ struct Desktop {
     DictationSession<DesktopRecognizer> session;
     Microphone mic;
     Samples demoAudio;
+    history::Entry entry;
+    std::future<void> writer;
+    bool logging=true;
+    void archive(const char* status);
     std::wstring preview,topic,hint;
     Clock::time_point pressed,released;
     TextInput input;
@@ -51,6 +60,7 @@ struct Desktop {
     Desktop(tasr::Recognizer& model, Samples audio)
         : recognizer{model,audio.empty(),{}}, session(recognizer), demoAudio(std::move(audio)) { active = this; }
     ~Desktop() {
+        if (writer.valid()) writer.wait();
         if (hook) UnhookWindowsHookEx(hook);
         if (tray.hWnd) Shell_NotifyIconW(NIM_DELETE, &tray);
         if (panel && IsWindow(panel)) DestroyWindow(panel);
@@ -101,17 +111,43 @@ void Desktop::updatePreview() {
     }
 }
 void Desktop::cancel() {
+    entry={};
     if (state==State::Recording) mic.stop();
     if (state==State::Working) { session.cancel(); ShowWindow(panel,SW_HIDE); }
     else show(State::Idle,L"");
 }
+void Desktop::archive(const char* status) {
+    if (entry.audio.empty()) return;
+    entry.status=status;
+    try {
+        writer=std::async(std::launch::async,[w=panel,record=std::move(entry)] {
+            try { history::save(history::root(),record); }
+            catch (const std::exception& e) {
+                fprintf(stderr,"History: %s\n",e.what());
+                PostMessageW(w,SAVE_FAILED,0,0);
+            }
+        });
+    } catch (const std::exception& e) {
+        fprintf(stderr,"History: %s\n",e.what());
+        PostMessageW(panel,SAVE_FAILED,0,0);
+    }
+    entry={};
+}
 void Desktop::finish() {
     released=Clock::now();
     auto audio=demoAudio.empty()?mic.stop():demoAudio;
-    if (audio.size()<tasr::sampleRate/4 || !input.sameTarget()) return show(State::Idle,L"");
+    if (!input.sameTarget()) return show(State::Idle,L"");
+    if (recognizer.live && logging) entry.audio=audio;
+    if (audio.size()<tasr::sampleRate/4) {
+        archive("too_short");
+        return show(State::Idle,L"");
+    }
     double sum=0;
     for (float x:audio) sum+=x*x;
-    if (sum/audio.size()<1e-7) return show(State::Notice,L"未检测到声音");
+    if (sum/audio.size()<1e-7) {
+        archive("silence");
+        return show(State::Notice,L"未检测到声音");
+    }
     show(State::Working,L"正在识别…");
     session.finish(std::move(audio));
 }
@@ -129,9 +165,18 @@ void Desktop::tick() {
         if (!input.sameTarget()) session.cancel();
         auto result=session.poll();
         if (!result) return;
-        if (session.canceled()) return show(State::Idle,L"");
-        if (result->text.empty()) return show(State::Notice,L"未识别到语音");
-        if (!input.typeText(result->text)) return show(State::Notice,L"输入受阻，请检查焦点");
+        if (session.canceled()) { entry={}; return show(State::Idle,L""); }
+        entry.latencyMs=static_cast<long long>(elapsed(released));
+        entry.raw=std::move(result->raw);
+        entry.normalized=std::move(result->normalized);
+        entry.text=result->text;
+        if (result->text.empty()) {
+            archive("empty");
+            return show(State::Notice,L"未识别到语音");
+        }
+        bool sent=input.typeText(result->text);
+        archive(sent?"sent":"blocked");
+        if (!sent) return show(State::Notice,L"输入受阻，请检查焦点");
         printf("Release to SendInput: %.1f ms\n",elapsed(released));
         show(State::Idle,L"");
     }
@@ -167,6 +212,8 @@ LRESULT Desktop::onMessage(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
         if (state==State::Idle || state==State::Notice) {
             if (!input.capture()) {show(State::Notice,L"请先选择输入框"); break;}
             pressed=Clock::now();
+            entry={};
+            GetLocalTime(&entry.started);
             session.start();
             preview.clear();
             std::fill_n(levels,24,0);
@@ -183,16 +230,35 @@ LRESULT Desktop::onMessage(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
         if (wp==1) tick();
         break;
     case WM_PAINT: ValidateRect(w,nullptr); break;
+    case SAVE_FAILED:
+        if (state==State::Idle || state==State::Notice) show(State::Notice,L"听写记录保存失败");
+        break;
     case TRAY:
         if (lp==WM_RBUTTONUP) {
             POINT pt{};
             GetCursorPos(&pt);
             HMENU menu=CreatePopupMenu();
+            if (recognizer.live) {
+                AppendMenuW(menu,MF_STRING|(logging?MF_CHECKED:0),2,L"保存语音和识别结果");
+                AppendMenuW(menu,MF_STRING,3,L"打开听写记录");
+            }
             AppendMenuW(menu,MF_STRING,1,L"退出 T-ASR");
             SetForegroundWindow(w);
             auto choice=TrackPopupMenu(menu,TPM_RETURNCMD|TPM_RIGHTBUTTON,pt.x,pt.y,0,w,nullptr);
             DestroyMenu(menu);
             if (choice==1) DestroyWindow(w);
+            if (choice==2) {
+                logging=!logging;
+                if (!logging) entry={};
+            }
+            if (choice==3) {
+                try {
+                    auto dir=history::root();
+                    std::filesystem::create_directories(dir);
+                    if (INT_PTR(ShellExecuteW(w,L"open",dir.c_str(),nullptr,nullptr,SW_SHOWNORMAL))<=32)
+                        PostMessageW(w,SAVE_FAILED,0,0);
+                } catch (const std::exception&) { PostMessageW(w,SAVE_FAILED,0,0); }
+            }
         }
         break;
     case WM_DESTROY:
@@ -203,6 +269,7 @@ LRESULT Desktop::onMessage(HWND w,UINT m,WPARAM wp,LPARAM lp) try {
     return 0;
 } catch(const std::exception& e) {
     mic.stop();
+    if (!session.canceled()) archive("error");
     fprintf(stderr,"%s\n",e.what());
     show(State::Notice,L"录音或识别失败");
     return 0;
@@ -289,6 +356,7 @@ int Desktop::run(tasr::Recognizer& model,bool test) {
     if (!hook) throw std::runtime_error("Right Ctrl hook failed");
     if (!Shell_NotifyIconW(NIM_ADD,&tray)) throw std::runtime_error("Tray unavailable");
     puts("Hold Right Ctrl to speak. Esc cancels. Right-click tray icon to exit.");
+    if (recognizer.live) puts("History ON: %LOCALAPPDATA%\\T-ASR\\history (toggle via tray)");
     if (!demoAudio.empty()) show(State::Notice,L"演示模式 · 使用固定样音");
     else if (!waveInGetNumDevs()) show(State::Notice,L"未检测到麦克风");
 
